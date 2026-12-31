@@ -8,6 +8,7 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 partial class Shell{
  bool directoryCheck=Environment.GetCommandLineArgs().Contains("--directory-check");
+ bool liveCheck=Environment.GetCommandLineArgs().Contains("--live-check");
  void Trace(string s){File.AppendAllText(Path.Combine(root,"report.txt"),DateTime.UtcNow.ToString("T")+" | "+s+"\r\n");}
  async Task WaitFor(Func<bool> predicate,int max=11000){
    var a=DateTime.UtcNow;
@@ -25,6 +26,15 @@ partial class Shell{
  async void RunTests(){
    try {
     var c=home.CoreWebView2;
+    if(liveCheck){
+        Trace("Live check for 1408 (2007)");
+        await c.ExecuteScriptAsync("home();q.value='1408';q.oninput();$('watch').click();if($('modal').open)$('choices').firstChild.click()");
+        await WaitFor(()=>active,5000);
+        await WaitFor(()=>shown||!active,420000);
+        Check(shown && full && matchedYear && !bar.Visible,"Matched title and year, automatic fullscreen");
+        await CheckProgress(true);
+        EndSession();Trace("LIVE PASS");Close();return;
+    }
     if(directoryCheck){
         Trace("Testing directory only");checkOnly=true;film="";year="";StartSession();
         await WaitFor(()=>!active,20000); Close();return;
@@ -53,12 +63,17 @@ partial class Shell{
     await WaitFor(()=>active);
     await Shot("loading");
     await WaitFor(()=>shown||!active,37000);
-    Check(shown&&number==1&&host=="alpha.test"&&urls.Length==3,"Directory parsing, skip missing, select alpha");
+    Check(shown&&number==1&&host=="alpha.test"&&urls.Length==5,"Directory parsing, skip missing, select alpha");
     await Task.Delay(500);await VerifyPlayer("alpha");
     Next();
     await WaitFor(()=>shown||!active,23000);
     Check(shown&&number==2,"Switch to beta");
     await Task.Delay(500);await VerifyPlayer("beta");
+    Next();
+    await WaitFor(()=>host=="stuck.test" && stage=="player");
+    await WaitFor(()=>shown || !active,20000);
+    Check(shown && full && !bar.Visible && host=="cinema.test" && playingFrame!=null,"Skip stalled player and open embedded video");
+    await CheckProgress(false);
     EndSession();await Task.Delay(400);
     Check(!full&&!active&&await c.ExecuteScriptAsync("$('progress').hidden")=="true","Browser stopped and home restored");
     await c.ExecuteScriptAsync("home();q.value='Something else (2024)';q.oninput();");
@@ -66,13 +81,35 @@ partial class Shell{
     await c.ExecuteScriptAsync("home();$('settings').click();$('choices').firstChild.click()");
     await WaitFor(()=>active);await WaitFor(()=>!active);
     await Task.Delay(300);
-    Check(await c.ExecuteScriptAsync("$('heading2').innerText==='Connected to FMHY' && $('body').innerText.includes('3 sites')")=="true","Directory check stops before visiting sources");
+    Check(await c.ExecuteScriptAsync("$('heading2').innerText==='Connected to FMHY' && $('body').innerText.includes('5 sites')")=="true","Directory check stops before visiting sources");
     Trace("ALL PASS");
    }catch(Exception ex){
     Trace("FAILED "+ex.ToString());
    }
    try{if(web!=null) Trace(await web.CoreWebView2.ExecuteScriptAsync("document.title+' '+JSON.stringify(document.documentElement.dataset)+' '+document.body.innerText.slice(0,250)"));}catch{}
    Close();
+ }
+ async Task CheckProgress(bool feature){
+    Func<string,Task<string>> probe=script=>playingFrame==null
+        ?web.CoreWebView2.ExecuteScriptAsync(script):playingFrame.ExecuteScriptAsync(script);
+    const string video="Array.from(document.querySelectorAll('video')).find(v=>!v.paused && v.videoWidth && v.clientWidth>=innerWidth*.94 && v.clientHeight>=innerHeight*.94)";
+    const string sample="(v=>v && ({time:v.currentTime,duration:v.duration,frames:v.getVideoPlaybackQuality().totalVideoFrames,screen:[innerWidth,innerHeight],video:[v.videoWidth,v.videoHeight]}))("+video+")";
+    string start=await probe(sample);
+    Trace("Start "+start);
+    Check(start!="null","Video fills player viewport");
+    if(playingFrame!=null){
+        Check(await web.CoreWebView2.ExecuteScriptAsync("Array.from(document.querySelectorAll('iframe')).some(f=>f.clientWidth>=innerWidth*.94 && f.clientHeight>=innerHeight*.94)")=="true","Embedded player fills window");
+    }
+    await Task.Delay(feature?5000:2000);
+    string end=await probe(sample);
+    Trace("End "+end);
+    var first=json.Deserialize<Sample>(start);
+    var last=json.Deserialize<Sample>(end);
+    Check(last!=null && last.time>first.time+(feature?2:1) && last.frames>first.frames,"Playback time and decoded frame count increased");
+    if(feature)Check(last.duration>=5400 && last.duration<=7200,"Feature-length video");
+ }
+ class Sample{
+    public double time{get;set;} public double duration{get;set;} public int frames{get;set;}
  }
  async Task VerifyPlayer(string label){
     var c=web.CoreWebView2;

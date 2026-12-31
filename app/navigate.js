@@ -34,7 +34,11 @@ function navigate(req) {
   };
   const hasTitle=text=>(' '+norm(text)+' ').includes(' '+token+' ');
   const correct=text=>hasTitle(text)&&(!year||!(norm(text).replace(token,' ').match(/\b(?:19|20)\d\d\b/g)||[]).some(y=>y!==year));
-  const pageTitle=correct(document.title)||all('h1,h2,[itemprop="name"]').some(h=>visible(h)&&correct(h.textContent));
+  const headings=[document.title,...all('h1,h2,[itemprop="name"]').filter(visible).map(h=>h.textContent)];
+  const matching=headings.filter(s=>correct(s) && !/\b(trailer|preview|search results)\b/i.test(s));
+  const pageTitle=matching.length>0;
+  const yearIn=s=>!year || (' '+norm(s).replace(token,' ')+' ').includes(' '+year+' ');
+  const yearConfirmed=req.matchedYear || matching.some(yearIn);
   const safeUrl=el=>{
     const a=el.closest('a[href]');if(!a)return true;
     try{
@@ -73,14 +77,22 @@ function navigate(req) {
   const click=(choice,status,step)=>{
     choice.el.scrollIntoView({block:'nearest'});
     choice.el.click();
-    return {status,step,weight:choice.weight};
+    return {status,step,weight:choice.weight,yearConfirmed:yearConfirmed ||
+      (step==='selected' && yearIn(label(data[els.indexOf(choice.el)])))};
   };
   if(/just a moment|security check|captcha|verify you are human|access denied/i.test(document.title))return {status:'missing'};
   if(stage==='selected'||stage==='player'||(stage==='find'&&pageTitle)){
-    const videos=all('video').filter(visible).sort((a,b)=>b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight);
+    if(!yearConfirmed)return {status:'Checking the release year'};
+    const videos=all('video').filter(e=>visible(e) && e.clientWidth>=300 && e.clientHeight>=150).sort((a,b)=>b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight);
     const video=videos[0];
-    if(video && !video.paused && !video.ended && video.readyState>=2 && video.currentTime>.1){
-      if(video.duration>0&&video.duration<80 && !/\.test$/.test(location.host))return {status:'manual'};
+    if((!video || video.paused) && stage!=='player' && (pageTitle||stage==='selected')){
+      const play=check('play',(_,el,s)=>s.length<95 && /^(?:watch(?:\s+(?:movie|film|now|online|full|in hd))?|play|resume|start (?:movie|film)|continue watching|stream (?:now|movie))\b/i.test(norm(s)) &&
+           !(el.form&&el.type==='submit') && !el.closest('aside,footer,[aria-label*="similar" i]'));
+      if(play)return click(play,'Starting the movie','player');
+    }
+    if(video){
+      const state=inspectPlayer(req,video);
+      if(state.status!=='playing')return {...state,yearConfirmed};
       if(!document.fullscreenElement && !video.dataset.nocturneTried){
         video.dataset.nocturneTried='1';
         const expand=check('fullscreen',(_,e,s)=>s.length<64);
@@ -99,23 +111,19 @@ function navigate(req) {
           video.controls=true;
         }
       }
-      return {status:'playing'};
+      return {status:'playing',yearConfirmed};
     }
-    if(stage!=='player' && (pageTitle||stage==='selected')){
-      const play=check('play',(_,el,s)=>s.length<95 && /^(?:watch(?:\s+(?:movie|film|now|online|full|in hd))?|play|resume|start (?:movie|film)|continue watching|stream (?:now|movie))\b/i.test(norm(s)) &&
-           !(el.form&&el.type==='submit') && !el.closest('aside,footer,[aria-label*="similar" i]'));
-      if(play)return click(play,'Starting the movie','player');
-    }
-    if(video){
-      if(video.error)return {status:'missing'};
-      if(video.paused&&!video.dataset.nocturneRequested){
-        video.dataset.nocturneRequested='1';
-        video.play().catch(()=>{video.dataset.nocturnePrompt='1';});
+    const frame=all('iframe').filter(f=>visible(f)&&f.clientWidth>320&&f.clientHeight>165&&!/advert|captcha|trailer|youtube/i.test(f.title+' '+f.src))
+      .sort((a,b)=>b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight)[0];
+    if(frame && (stage==='player'||pageTitle)){
+      const origin=new URL(frame.src,location.href).origin;
+      if(origin.startsWith('https://')){
+        if(frame.clientWidth<innerWidth*.94 || frame.clientHeight<innerHeight*.94){
+          frame.style.cssText+=';position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;border:0!important;z-index:2147483646!important;';
+        }
+        return {status:'embed',origin,width:frame.clientWidth,height:frame.clientHeight,yearConfirmed};
       }
-      if(video.dataset.nocturnePrompt==='1' && elapsed>2)return {status:'manual'};
-      return {status:'Waiting for the player',step:'player'};
     }
-    if(elapsed>3 && all('iframe').some(f=>visible(f)&&f.clientWidth>320&&f.clientHeight>165&&!/advert|captcha/i.test(f.title)))return {status:'embed'};
     if(stage==='selected'||stage==='player')return {status:'Waiting for the film page'};
   }
   const result=check('result',(c,e,s)=>correct(s)&&s.length<=125 && !e.closest('header,nav,footer') &&

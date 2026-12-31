@@ -11,8 +11,8 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using System.Reflection;
 [assembly:AssemblyTitle("Nocturne")]
-[assembly:AssemblyDescription("Private cinema • Windows prototype")]
-[assembly:AssemblyVersion("0.1.0.0")]
+[assembly:AssemblyDescription("Nocturne cinema for Windows")]
+[assembly:AssemblyVersion("0.2.0.0")]
 
 partial class Shell : Form {
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
@@ -29,12 +29,18 @@ partial class Shell : Form {
     readonly Label notice=new Label();
     readonly Timer clock=new Timer(){Interval=500};
     WebView2 web;
+    readonly List<CoreWebView2Frame> frames=new List<CoreWebView2Frame>();
+    #if VERIFY
+    CoreWebView2Frame playingFrame;
+    #endif
     string dir="https://fmhy.net/video", profile, js, localUrl, host="", stage="", film="",year="";
     string[] urls=new string[0];
+    string playerScript;
     bool full, active, scanning, waiting, changing, shown, frozen;
     Rectangle restore;
     FormWindowState oldWindow;
-    int number, generation, navCount, timeLimit=16;
+    int number, generation, navCount;
+    bool fixtureMode=false, matchedYear;
     DateTime since;
     string latest="";
     bool testing=false,checkOnly=false;
@@ -48,7 +54,10 @@ partial class Shell : Form {
         MinimumSize=new Size(810,540);
         profile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Nocturne","Browser");
         #if VERIFY
-        testing=true; dir=directoryCheck ? "https://fmhy.net/video" : "https://directory.test/directory.html";timeLimit=6;
+        testing=true;
+        fixtureMode=!directoryCheck && !liveCheck;
+        if(fixtureMode)dir="https://directory.test/directory.html";
+        Opacity=0; ShowInTaskbar=false;
         profile=Path.Combine(root,"test-profile");
         #endif
         home.Dock=DockStyle.Fill;home.DefaultBackgroundColor=BackColor; Controls.Add(home);
@@ -83,7 +92,8 @@ partial class Shell : Form {
     }
     async Task Init(){
         localUrl=new Uri(Path.Combine(root,"app","index.html")).AbsoluteUri;
-        js=File.ReadAllText(Path.Combine(root,"app","agent-model.js"))+"\n"+File.ReadAllText(Path.Combine(root,"app","navigate.js"));
+        playerScript=File.ReadAllText(Path.Combine(root,"app","player.js"));
+        js=File.ReadAllText(Path.Combine(root,"app","agent-model.js"))+"\n"+playerScript+"\n"+File.ReadAllText(Path.Combine(root,"app","navigate.js"));
         home.CreationProperties=new CoreWebView2CreationProperties{UserDataFolder=profile};
         await home.EnsureCoreWebView2Async(null);
         var c=home.CoreWebView2;
@@ -176,21 +186,28 @@ partial class Shell : Form {
             await view.EnsureCoreWebView2Async(null);
             if(!active || g!=generation)return;
             var c=view.CoreWebView2;Restrict(c);
-            c.Settings.IsWebMessageEnabled=false;
+            c.Settings.IsWebMessageEnabled=false;c.IsMuted=true;
+            c.FrameCreated+=(s,e)=>{
+                if(view!=web || !active)return;
+                var frame=e.Frame;
+                frames.Add(frame);
+                frame.Destroyed+=(sender,args)=>frames.Remove(frame);
+            };
             #if VERIFY
-            if(testing){
-                foreach(string domain in new[]{"directory.test","alpha.test","beta.test","dead.test"})
+            if(fixtureMode){
+                foreach(string domain in new[]{"directory.test","alpha.test","beta.test","dead.test","stuck.test","cinema.test","screen.test"})
                     c.SetVirtualHostNameToFolderMapping(domain,Path.Combine(root,"fixtures"),CoreWebView2HostResourceAccessKind.DenyCors);
             }
             #endif
+            ulong navigation=0;
             c.NavigationStarting+=(s,e)=>{
                 if(view!=web || !active || !WebURL(e.Uri) || Canon(new Uri(e.Uri).Host)!=host){e.Cancel=true;return;}
-                changing=true;navCount++;
+                navigation=e.NavigationId;changing=true;navCount++;
             };
             c.NavigationCompleted+=(s,e)=>{
-                if(view!=web || !active)return;
+                if(view!=web || !active || navigation!=e.NavigationId)return;
                 #if VERIFY
-                if(directoryCheck)Trace("WebView2 directory response "+e.HttpStatusCode+" / "+e.WebErrorStatus);
+                if(directoryCheck || liveCheck)Trace(host+" response "+e.HttpStatusCode+" / "+e.WebErrorStatus);
                 #endif
                 changing=false;
                 if(!e.IsSuccess && e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled && !frozen){
@@ -211,7 +228,8 @@ partial class Shell : Form {
     }
     void Status(string text){
         if(text==latest)return;latest=text;
-        Tell(new{kind="progress",message=text,site=host,attempt=number+1,total=urls.Length});
+        Tell(new{kind="progress",message=text,site=host,attempt=number+1,total=urls.Length,
+            player=stage=="player",remaining=SecondsLeft()});
         #if VERIFY
         Trace(host+" | "+text);
         #endif
@@ -221,23 +239,52 @@ partial class Shell : Form {
         if(index>=urls.Length){Fail("No matching film started. Try another search or choose a video file.");return;}
         generation++;
         number=index;stage="find";host=Canon(new Uri(urls[index]).Host);
+        matchedYear=String.IsNullOrEmpty(year);
+        web.CoreWebView2.IsMuted=true;
+        #if VERIFY
+        playingFrame=null;
+        #endif
         topEdge.Stop();clock.Start();waiting=false;frozen=false;shown=false;latest="";navCount=0;bar.Visible=false;web.SendToBack();
         home.BringToFront();home.Focus();Toggle(false);
         since=DateTime.UtcNow;Status("Looking for "+film);changing=true;
-        web.CoreWebView2.Navigate(urls[index]+(testing && urls[index].EndsWith("/")?"index.html":""));
+        web.CoreWebView2.Navigate(urls[index]+(fixtureMode && urls[index].EndsWith("/")?"index.html":""));
     }
     void Next(){if(active && number>=0)OpenSite(number+1);}
+    int SecondsLeft(){
+        int limit=number<0 ? 15 : fixtureMode ? 6 : stage=="player" ? 42 : 16;
+        return Math.Max(0,limit-(int)(DateTime.UtcNow-since).TotalSeconds);
+    }
     class State{
         public string status{get;set;} public string[] sites{get;set;}
         public string step{get;set;} public string weight{get;set;}
+        public string origin{get;set;}
+        public bool yearConfirmed{get;set;}
+        public int width{get;set;} public int height{get;set;}
+    }
+    async Task<State> InspectFrame(State target,int g){
+        // Only the visible frame nominated by the title page can start playback.
+        // Frame scripts never search, follow links or click site controls.
+        string options=json.Serialize(new{target.origin,target.width,target.height,title=film,year=year,fixture=fixtureMode});
+        foreach(var frame in frames.ToArray()){
+            if(!active || g!=generation || frozen || changing)return null;
+            if(frame.IsDestroyed()!=0)continue;
+            var probe=frame.ExecuteScriptAsync("("+playerScript+")("+options+")");
+            if(await Task.WhenAny(probe,Task.Delay(1800))!=probe)return null;
+            var result=json.Deserialize<State>(await probe);
+            if(result==null || String.IsNullOrEmpty(result.status))continue;
+            #if VERIFY
+            if(result.status=="playing" && g==generation)playingFrame=frame;
+            #endif
+            return result;
+        }
+        return new State{status="Connecting to the player",step="player"};
     }
     async Task TickBrowser(){
         if(!active || frozen || scanning || web==null)return;
         var now=DateTime.UtcNow;
         double elapsed=(now-since).TotalSeconds;
-        if(waiting || elapsed> (number<0?15:timeLimit) || navCount>9){
+        if(waiting || SecondsLeft()==0 || navCount>9){
             if(number<0)Fail(reason!=""?reason:"Couldn’t read FMHY’s video directory. Check your connection or choose a file.");
-            else if(!waiting && (stage=="player" || stage=="selected"))ShowWeb("Check the site's player   ·   Esc returns home",true);
             else Next();
             return;
         }
@@ -247,11 +294,11 @@ partial class Shell : Form {
         try{
             var c=web.CoreWebView2;
             if(!WebURL(c.Source) || Canon(new Uri(c.Source).Host)!=host)return;
-            string req=json.Serialize(new{title=film,year=year,stage=stage,elapsed=elapsed});
+            string req=json.Serialize(new{title=film,year=year,stage=stage,elapsed=elapsed,fixture=fixtureMode,matchedYear=matchedYear});
             var task=c.ExecuteScriptAsync("(function(req){"+js+"\nreturn navigate(req);})("+req+")");
             if(await Task.WhenAny(task,Task.Delay(2400))!=task || !active || g!=generation)return;
             var a=json.Deserialize<State>(await task);
-            if(a==null || !active || g!=generation)return;
+            if(a==null || !active || g!=generation || frozen)return;
             #if VERIFY
             if(!string.IsNullOrEmpty(a.weight))Trace(a.status+"   "+a.weight);
             #endif
@@ -266,15 +313,20 @@ partial class Shell : Form {
                 }
                 return;
             }
+            if(a.yearConfirmed)matchedYear=true;
+            if(a.status=="embed"){
+                if(!WebURL(a.origin) || !matchedYear)return;
+                a=await InspectFrame(a,g);
+                if(a==null || !active || g!=generation || frozen || changing)return;
+            }
             if(!String.IsNullOrEmpty(a.step) && stage!=a.step){
                 stage=a.step;
                 if(stage=="selected" || stage=="player")since=now;
             }
             switch(a.status){
                 case "missing":Next();break;
-                case "playing":ShowWeb("Playing   ·   Esc returns home",false);break;
-                case "manual":ShowWeb("Press Play on the site   ·   Esc returns home",true);break;
-                case "embed":ShowWeb("Embedded player   ·   Press OK or select Play",true);break;
+                case "playing":if(matchedYear)ShowWeb("Playing   ·   Esc returns home",false);break;
+                case "manual":Status("Waiting for playback · Select View site to take over");break;
                 default: if(!String.IsNullOrEmpty(a.status))Status(a.status);break;
             }
         }catch(Exception){ /* A completed navigation may invalidate the previous document. */ }
@@ -283,6 +335,7 @@ partial class Shell : Form {
     void ShowWeb(string note,bool showbar){
         if(!active||web==null||number<0)return;
         frozen=true;clock.Stop();shown=true;topEdge.Start();
+        web.CoreWebView2.IsMuted=testing;
         Toggle(true);
         web.BringToFront();notice.Text=host+"     /     "+note;bar.Visible=showbar;bar.BringToFront();web.Focus();
         #if VERIFY
@@ -300,7 +353,10 @@ partial class Shell : Form {
     void EndSession(){
         ++generation;active=shown=frozen=waiting=changing=false;
         topEdge.Stop();clock.Stop();bar.Visible=false;Toggle(false);
-        var old=web;web=null;
+        var old=web;web=null;frames.Clear();
+        #if VERIFY
+        playingFrame=null;
+        #endif
         if(old!=null){Controls.Remove(old);old.Dispose();}
         home.BringToFront();home.Focus();Tell(new{kind="closed"});
     }

@@ -7,7 +7,7 @@ const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fa
 const store=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value))}catch{}};
 const model=window.LocalAgent;
 const items=[
- {id:'1408',title:'1408',year:'2007',genre:'Psychological horror',time:'1h 44m',rating:'15',art:'hotel.png',desc:'A sceptical writer checks into a New York hotel room with a deadly reputation. By morning, he may believe in ghosts.'},
+ {id:'1408',title:'1408',year:'2007',genre:'Psychological horror',time:'1h 52m',rating:'15',art:'hotel.png',desc:'A sceptical writer checks into a New York hotel room with a deadly reputation. By morning, he may believe in ghosts.'},
  {id:'umbra',title:'Umbra',year:'',genre:'Silent short',time:'16 sec',art:'umbra.jpg',src:'umbra.mp4',desc:'A moon crosses a distant star. For a few seconds, all that remains is a thin ring of light.'},
  ...read('files',[])
 ];
@@ -32,7 +32,7 @@ function info(){
  dialog('Nocturne   /   Windows','Playback settings',
  'A small model ranks search and playback controls on this PC. Streaming and web searches use the internet.\n\nArrows move focus. Enter selects. Esc goes back. On a site, F7 skips and F8 shows controls.',
  [['Check live directory',directoryTest,'web'],['Playback source',sourcePanel,'web'],['Add video files',()=>send('files',{mode:'add'}),'folder'],['Close',null,'x']],
- 'v0.1   ·   '+(model?.info?.parameters||0)+' learned weights   ·   No AI service');
+ 'v0.2   ·   '+(model?.info?.parameters||0)+' learned weights   ·   No AI service');
 }
 function directoryTest(){
  if(external||current)return;
@@ -148,7 +148,21 @@ function play(){
  $('manual').hidden=$('next').hidden=true;$('cancel').focus();
  send('open',{title:selected.title,year:selected.year});
 }
-function closeProgress(){external=false;$('progress').hidden=true;$('watch').focus({preventScroll:true})}
+let countdown;
+function showDeadline(a){
+ clearInterval(countdown);
+ const note=$('searchNote');
+ note.textContent='Esc returns home';
+ if(!a.player || a.attempt>=a.total)return;
+ const deadline=Date.now()+a.remaining*1000;
+ const tick=()=>{
+   const seconds=Math.ceil((deadline-Date.now())/1000);
+   note.textContent=seconds>0?'Trying the next site in '+seconds+'s if playback stalls':'Checking playback…';
+   if(seconds<=0)clearInterval(countdown);
+ };
+ tick();countdown=setInterval(tick,1000);
+}
+function closeProgress(){clearInterval(countdown);external=false;$('progress').hidden=true;$('watch').focus({preventScroll:true})}
 $('cancel').onclick=()=>{send('close');closeProgress()};
 $('manual').onclick=()=>send('view');$('next').onclick=()=>send('skip');
 function showControls(){
@@ -174,12 +188,13 @@ bridge?.addEventListener('message',event=>{
    closeProgress();dialog('Live directory','Connected to FMHY','Found '+a.count+' sites to try. No film title was sent. Playback depends on each site.',[['Back to library',null,'back']]);return;
  }
  if(a.kind==='progress'){
+  showDeadline(a);
   $('message').textContent=a.message;$('address').textContent=(a.attempt?'Site '+a.attempt+' of '+a.total+'   ·   ':'')+a.site;
   $('manual').hidden=!a.attempt;$('next').hidden=!a.attempt||a.attempt===a.total;
  }else if(a.kind==='error'){
    closeProgress();
    if(a.diagnostic)dialog('Live directory','Connection failed',a.message,[['Check again',directoryTest,'web'],['Back',null,'back']]);
-   else dialog('Browser playback','Playback paused',a.message,[['Try again',play,'play'],['Playback source',sourcePanel,'setting'],['Back',null,'back']]);
+   else dialog('Browser playback','Couldn’t start playback',a.message,[['Try again',play,'play'],['Playback source',sourcePanel,'setting'],['Back',null,'back']]);
  }else if(a.kind==='closed')closeProgress();
  else if(a.kind==='files' && a.items.length){
    if(a.mode==='link'){linked=a.items[0].src;store('1408file',linked);home();toast('Local file linked to 1408');}
