@@ -1,0 +1,10 @@
+:root { color-scheme: dark; background:#131521; color:#f3f6ff; font:18px/1.5 system-ui,sans-serif }
+main { max-width:860px; margin:3vh auto; padding:0 3vw }
+a { color:#9ad7ff }
+li { margin:.65em 0 }
+button, input { padding:.55em .9em; font:inherit; border-radius:6px; margin:4px; border:1px solid #889 }
+button { cursor:pointer; color:#f4f5ff; background:#293449 }
+button:focus-visible, a:focus-visible, input:focus-visible { outline:3px solid gold }
+video { display:block; max-height:52vh; width:100%; background:black }
+video:fullscreen { max-height:none; width:100vw; height:100vh; object-fit:contain }
+html[data-failed="1"] { outline:4px solid #e33; outline-offset:-4px }

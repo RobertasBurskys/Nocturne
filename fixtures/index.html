@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<title>Offline test catalogue</title>
+<link rel="stylesheet" href="fixture.css">
+<script src="guard.js" defer></script>
+<script src="catalogue.js" defer></script>
+<main id="catalogue"></main>
+<template id="alpha">
+  <h1>Alpha Cinema</h1>
+  <button type="button" data-decoy>Search help</button>
+  <button id="reveal" type="button" aria-label="Open search">Search</button>
+  <form id="search" role="search" hidden>
+    <input type="search" name="q" placeholder="Search movies" aria-label="Search for a movie">
+    <button type="submit">Search</button>
+  </form>
+  <section id="results" hidden>
+    <h2>Results</h2>
+    <ul>
+      <li><a data-decoy href="#remake">1408 (2017)</a></li>
+      <li><a data-decoy href="#trailer">1408 (2007) trailer</a></li>
+      <li><a href="detail.html">1408 (2007)</a></li>
+      <li><a data-decoy href="#sequel">1408 II</a></li>
+    </ul>
+  </section>
+  <button data-decoy>Start your free trial</button>
+</template>
+<template id="beta">
+  <h1>Beta Library</h1>
+  <button data-decoy>Watch sponsored video</button>
+  <input role="searchbox" type="text" placeholder="Search movies, shows and actors...">
+  <section id="results" hidden>
+    <h2>Matching movies</h2>
+    <button data-decoy>1408 II (2009)</button>
+    <button data-decoy>1408 (2007) preview</button>
+    <button id="select-film" role="button" aria-label="1408">1408 6.7 / 2007 / Film</button>
+  </section>
+  <article id="movie" hidden>
+    <h2>1408 (2007)</h2>
+    <p>Offline fixture · test video only</p>
+    <button data-decoy>Start free trial</button>
+    <button data-decoy>Play trailer</button>
+    <button type="button" id="play">Watch now</button>
+    <div id="stage"></div>
+  </article>
+</template>
+</html>

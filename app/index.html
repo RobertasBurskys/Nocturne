@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' file:; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<title>Nocturne</title>
+<link rel="stylesheet" href="style.css">
+<script src="agent-model.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 4.4q0-1.9 1.6-1l13 7.5q1.8 1 0 2.2l-13 7.5q-1.6.9-1.6-1z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="M16 16l5 5"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></symbol>
+<symbol id="tick" viewBox="0 0 24 24"><path d="M3 12l6 6L21 5"/></symbol>
+<symbol id="setting" viewBox="0 0 24 24"><path d="M3 5h5m4 0h9M3 12h10m5 0h3M3 19h3m5 0h10"/><circle cx="10" cy="5" r="2.15"/><circle cx="15.5" cy="12" r="2.15"/><circle cx="8.5" cy="19" r="2.15"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="M20 12H3l8-8M3 12l8 8"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M2.5 18V6q0-2 2-2H9l3 3h8q1.5 0 1.5 2v9q0 2-2 2h-15q-2 0-2-2z"/></symbol>
+<symbol id="web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/><path d="M3 12h18"/></symbol>
+</defs></svg>
+<main id="screen">
+<div id="hero"><div id="image"></div><div class="fade"></div></div>
+<header>
+<div id="logo"><svg viewBox="0 0 46 40" class="mark"><path d="M3 34V4l29 17-10 6L13 22v6Z" fill="#ffcc84"/><path d="M43 6v28L14 17l10-6 9 5v-5Z" fill="#ff9857"/></svg>NOCTURNE</div>
+<nav><button id="home" class="active">Home</button><button id="list">My list</button></nav>
+<div class="flex"></div>
+<label id="find"><svg><use href="#search"/></svg><input spellcheck="false" id="query" placeholder="Search films" autocomplete="off" maxlength="96" aria-label="Search films"><kbd>/</kbd><button id="clear" title="Clear search" hidden><svg><use href="#x"/></svg></button></label>
+<button class="round" id="settings" title="Settings and controls" aria-label="Settings and controls"><svg><use href="#setting"/></svg></button>
+</header>
+<section id="copy">
+<div class="eyebrow" id="eyebrow">Featured film</div>
+<h1 id="film">1408</h1>
+<div id="meta"></div>
+<p id="blurb"></p>
+<div class="actions">
+<button class="primary" id="watch"><svg><use href="#play"/></svg><span>Play</span></button>
+<button id="save" class="glass"></button>
+<button id="source" class="glass small" aria-label="Choose playback source" title="Choose playback source"><svg><use href="#web"/></svg></button>
+</div>
+</section>
+<section id="shelf"><div id="caption"><h2 id="heading">Your library</h2><button id="add"><svg><use href="#plus"/></svg>Add films</button></div><div id="cards"></div></section>
+</main>
+<dialog id="modal"><div class="eyebrow" id="tag"></div><h2 id="heading2"></h2><p id="body"></p><div id="choices"></div><div id="foot"></div></dialog>
+<div id="progress" hidden>
+  <img src="hotel.png" alt=""><div class="shade"></div>
+  <div class="panel"><div class="eyebrow">Browser playback</div>
+  <h2 id="loadingFilm"></h2><div class="indicator"></div>
+  <h3 id="message"></h3><div id="address"></div>
+  <div class="actions"><button id="cancel" class="glass">Cancel</button><button class="glass" id="manual">View site</button><button class="primary" id="next">Next site</button></div>
+  <p>Esc returns home &nbsp; · &nbsp; F8 toggles browser controls</p></div>
+</div>
+<section id="cinema" hidden><video id="video" controls playsinline preload="metadata"></video><button id="exit" class="glass"><svg><use href="#back"/></svg>Back</button></section>
+<div id="toast" hidden></div>
+</body></html>

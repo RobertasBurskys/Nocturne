@@ -1,0 +1,11 @@
+/asset*.txt
+/build/
+/qa/
+/demo/*.mp4
+/demo/*.exe
+/demo/*jpg
+/demo/Test.cs
+!/demo/umbra.mp4
+!/demo/umbra.jpg
+*.pdb
+__pycache__/

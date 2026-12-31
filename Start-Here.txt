@@ -1,0 +1,26 @@
+NOCTURNE    /    WINDOWS x64    /    0.1
+
+Extract the complete folder, then launch Nocturne.exe. Keep the app folder and all three Microsoft libraries beside the executable. Windows 10 or 11 x64, .NET Framework 4.8 and the Microsoft Edge WebView2 Runtime are required. This private prototype is unsigned.
+
+Search for 1408 or select its featured Play button. The first web search shows a privacy notice. The app reads FMHY's current video directory over the internet, then tries up to five sites in order. A Web badge means the app will search for a film. It does not confirm availability or permission to stream. Only use sources you are authorised to watch. The feature film is not included.
+
+The local model reads button labels and other page information. There are no AI keys, paid inference requests or remote model downloads. Web searches still send your title and IP address to independent sites. Use caution with unfamiliar sites and never enter passwords or payment details in this prototype. Browser automation can pick the wrong control. Leave an unexpected page with Esc.
+
+CONTROLS
+Type a film name or press / to focus search. Add a release year in parentheses if needed.
+Use arrows to move, Enter to select, and Esc to go back.
+During the search, View site hands control to you and Next site skips the current site.
+In the browser, F8 or moving to the top edge shows the controls. F7 skips to the next site. Esc returns home.
+On local files, Space pauses, Left and Right seek 10 seconds, Up and Down change volume and M mutes.
+
+TROUBLESHOOTING
+Open the sliders icon, then Check live directory. This reads the directory without opening any listed site or sending a film title. A successful check confirms only that the directory loaded. Sites may change, reject embedded browsers, present a verification screen or require an extra press. Pages with cross-origin players may require manual playback and fullscreen.
+
+The separate short Umbra is included to check local playback. The globe beside Play lets you link a video file you own to the featured film. Lists and local paths persist in the WebView2 profile in your Windows user account. Browser playback uses a separate InPrivate view.
+
+The local test suite passed, but the development environment could not resolve fmhy.net in WebView2. The directory and the matching film search result were checked separately in a live browser. Full playback of 1408 is unverified.
+
+Microsoft Edge WebView2 SDK components, version 1.0.2365.46, copyright Microsoft Corporation.
+https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.2365.46
+https://developer.microsoft.com/microsoft-edge/webview2/
+
