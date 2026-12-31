@@ -26,7 +26,7 @@ partial class Shell{
    try {
     var c=home.CoreWebView2;
     if(directoryCheck){
-        Trace("Testing directory only");film="1408";year="2007";StartSession();
+        Trace("Testing directory only");checkOnly=true;film="";year="";StartSession();
         await WaitFor(()=>!active,20000); Close();return;
     }
     Trace("Starting local integration");

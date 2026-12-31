@@ -305,7 +305,7 @@ partial class Shell : Form {
         home.BringToFront();home.Focus();Tell(new{kind="closed"});
     }
     void Fail(string message){
-        if(!active)return;EndSession();Tell(new{kind="error",message=message});
+        if(!active)return;EndSession();Tell(new{kind="error",message=message,diagnostic=checkOnly});
         #if VERIFY
         Trace(message);
         #endif

@@ -177,7 +177,9 @@ bridge?.addEventListener('message',event=>{
   $('message').textContent=a.message;$('address').textContent=(a.attempt?'Site '+a.attempt+' of '+a.total+'   ·   ':'')+a.site;
   $('manual').hidden=!a.attempt;$('next').hidden=!a.attempt||a.attempt===a.total;
  }else if(a.kind==='error'){
-   closeProgress();dialog('Browser playback','Playback paused',a.message,[['Try again',play,'play'],['Playback source',sourcePanel,'setting'],['Back',null,'back']]);
+   closeProgress();
+   if(a.diagnostic)dialog('Live directory','Connection failed',a.message,[['Check again',directoryTest,'web'],['Back',null,'back']]);
+   else dialog('Browser playback','Playback paused',a.message,[['Try again',play,'play'],['Playback source',sourcePanel,'setting'],['Back',null,'back']]);
  }else if(a.kind==='closed')closeProgress();
  else if(a.kind==='files' && a.items.length){
    if(a.mode==='link'){linked=a.items[0].src;store('1408file',linked);home();toast('Local file linked to 1408');}
