@@ -2,11 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' file:; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' file:; img-src 'self' data: https://images.metahub.space; connect-src https://v3-cinemeta.strem.io https://cinemeta-catalogs.strem.io; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Nocturne</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="browse.css">
 <script src="agent-model.js" defer></script>
+<script src="catalogue.js" defer></script>
 <script src="app.js" defer></script>
+<script src="browse.js" defer></script>
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -17,16 +21,18 @@
 <symbol id="tick" viewBox="0 0 24 24"><path d="M3 12l6 6L21 5"/></symbol>
 <symbol id="setting" viewBox="0 0 24 24"><path d="M3 5h5m4 0h9M3 12h10m5 0h3M3 19h3m5 0h10"/><circle cx="10" cy="5" r="2.15"/><circle cx="15.5" cy="12" r="2.15"/><circle cx="8.5" cy="19" r="2.15"/></symbol>
 <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H3l8-8M3 12l8 8"/></symbol>
+<symbol id="chevron" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+<symbol id="refresh" viewBox="0 0 24 24"><path d="M20 9a8.5 8.5 0 1 0 0 6M20 3v6h-6"/></symbol>
 <symbol id="folder" viewBox="0 0 24 24"><path d="M2.5 18V6q0-2 2-2H9l3 3h8q1.5 0 1.5 2v9q0 2-2 2h-15q-2 0-2-2z"/></symbol>
 <symbol id="web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/><path d="M3 12h18"/></symbol>
 </defs></svg>
 <main id="screen">
 <div id="hero"><div id="image"></div><div class="fade"></div></div>
 <header>
-<div id="logo"><svg viewBox="0 0 46 40" class="mark"><path d="M3 34V4l29 17-10 6L13 22v6Z" fill="#ffcc84"/><path d="M43 6v28L14 17l10-6 9 5v-5Z" fill="#ff9857"/></svg>NOCTURNE</div>
-<nav><button id="home" class="active">Home</button><button id="list">My list</button></nav>
+<div id="logo" aria-label="Nocturne"><svg viewBox="0 0 46 40" class="mark"><path d="M3 34V4l29 17-10 6L13 22v6Z" fill="#ffcc84"/><path d="M43 6v28L14 17l10-6 9 5v-5Z" fill="#ff9857"/></svg>NOCTURNE</div>
+<nav><button id="home" class="active">Home</button><button id="movies">Movies</button><button id="shows">TV Shows</button><button id="list">My list</button></nav>
 <div class="flex"></div>
-<label id="find"><svg><use href="#search"/></svg><input spellcheck="false" id="query" placeholder="Search films" autocomplete="off" maxlength="96" aria-label="Search films"><kbd>/</kbd><button id="clear" title="Clear search" hidden><svg><use href="#x"/></svg></button></label>
+<label id="find"><svg><use href="#search"/></svg><input spellcheck="false" id="query" placeholder="Movies &amp; TV" autocomplete="off" maxlength="96" aria-label="Search movies and TV on Cinemeta"><kbd>/</kbd><button id="clear" title="Clear search" hidden><svg><use href="#x"/></svg></button></label>
 <button class="round" id="settings" title="Settings and controls" aria-label="Settings and controls"><svg><use href="#setting"/></svg></button>
 </header>
 <section id="copy">
@@ -40,8 +46,40 @@
 <button id="source" class="glass small" aria-label="Choose playback source" title="Choose playback source"><svg><use href="#web"/></svg></button>
 </div>
 </section>
-<section id="shelf"><div id="caption"><h2 id="heading">Your library</h2><button id="add"><svg><use href="#plus"/></svg>Add films</button></div><div id="cards"></div></section>
+<div id="feedNotice" role="status" hidden><span></span><button id="retryFeed">Retry</button></div>
+<div id="rails"></div>
+<section id="shelf">
+ <div id="caption">
+  <h2 id="heading">Your library</h2>
+  <span id="count"></span>
+  <button id="add"><svg><use href="#plus"/></svg>Add films</button>
+  <button id="online" hidden><svg><use href="#search"/></svg>Search Cinemeta</button>
+  <div id="filters" hidden>
+   <select id="genre" aria-label="Movie genre"><option value="">All genres</option></select>
+   <select id="sort" aria-label="Sort loaded movies"><option value="popular">Popular</option><option value="score">Top rated</option><option value="date">Newest first</option><option value="title">Title A–Z</option></select>
+  </div>
+ </div>
+ <div id="cards"></div>
+ <button id="more" class="glass" hidden>Load more movies</button>
+</section>
 </main>
+<dialog id="details" aria-labelledby="detailTitle">
+ <div id="detailArt"></div>
+ <button class="round" id="dismiss" aria-label="Close details"><svg><use href="#x"/></svg></button>
+ <div class="detailCopy">
+  <h2 id="detailTitle"></h2>
+  <div id="detailMeta"></div>
+  <p id="synopsis"></p>
+  <div id="episodes" hidden>
+   <div class="episodePick"><select id="season" aria-label="Season"></select><select id="episode" aria-label="Episode"></select></div>
+   <p id="episodeInfo"></p>
+  </div>
+  <div class="actions">
+    <button class="primary" id="detailPlay"><svg><use href="#play"/></svg>Play</button>
+    <button class="glass" id="detailSave"></button>
+  </div>
+ </div>
+</dialog>
 <dialog id="modal"><div class="eyebrow" id="tag"></div><h2 id="heading2"></h2><p id="body"></p><div id="choices"></div><div id="foot"></div></dialog>
 <div id="progress" hidden>
   <img src="hotel.png" alt=""><div class="shade"></div>

@@ -9,6 +9,8 @@ using Microsoft.Web.WebView2.Core;
 partial class Shell{
  bool directoryCheck=Environment.GetCommandLineArgs().Contains("--directory-check");
  bool liveCheck=Environment.GetCommandLineArgs().Contains("--live-check");
+ bool catalogueCheck=Environment.GetCommandLineArgs().Contains("--catalogue-check");
+ bool episodeCheck=Environment.GetCommandLineArgs().Contains("--episode-check");
  void Trace(string s){File.AppendAllText(Path.Combine(root,"report.txt"),DateTime.UtcNow.ToString("T")+" | "+s+"\r\n");}
  async Task WaitFor(Func<bool> predicate,int max=11000){
    var a=DateTime.UtcNow;
@@ -26,6 +28,9 @@ partial class Shell{
  async void RunTests(){
    try {
     var c=home.CoreWebView2;
+    if(catalogueCheck || episodeCheck){
+        await CheckCatalogue(c);Close();return;
+    }
     if(liveCheck){
         Trace("Live check for 1408 (2007)");
         await c.ExecuteScriptAsync("home();q.value='1408';q.oninput();$('watch').click();if($('modal').open)$('choices').firstChild.click()");
@@ -88,6 +93,61 @@ partial class Shell{
    }
    try{if(web!=null) Trace(await web.CoreWebView2.ExecuteScriptAsync("document.title+' '+JSON.stringify(document.documentElement.dataset)+' '+document.body.innerText.slice(0,250)"));}catch{}
    Close();
+ }
+ async Task WaitJS(CoreWebView2 c,string condition,string label){
+    for(int i=0;i<110;i++){
+       if(await c.ExecuteScriptAsync("!!("+condition+")")=="true"){Trace("PASS "+label);return;}
+       await Task.Delay(200);
+    }
+    Trace(await c.ExecuteScriptAsync("document.body.innerText.slice(0,400)"));
+    await Shot("catalogue-error");
+    throw new Exception(label);
+ }
+ async Task CheckCatalogue(CoreWebView2 c){
+    Trace("Checking live title metadata");
+    if(!episodeCheck){
+       await WaitJS(c,"catalogue.feed()?.films.length>40 && shows.feed()?.films.length>40 && Array.from(document.querySelectorAll('.tile img')).filter(i=>i.naturalWidth>0).length>=5","Movies, series and thumbnails loaded");
+       Trace("Title counts "+await c.ExecuteScriptAsync("[catalogue.all().length,shows.all().length]"));
+       await Task.Delay(1100);await Shot("catalogue");
+       await c.ExecuteScriptAsync("$('movies').click()");
+       await WaitJS(c,"$('cards').querySelector('img')?.naturalWidth","Poster grid");
+       await Task.Delay(1000);await Shot("movies");
+       await c.ExecuteScriptAsync("window.beforeMore=view.length;$('more').click()");
+       await WaitJS(c,"view.length>window.beforeMore","Additional page");
+       await c.ExecuteScriptAsync("genre.value='Horror';genre.onchange()");
+       await WaitJS(c,"view.length && view[0].genre.includes('Horror')","Genre filter");
+       await c.ExecuteScriptAsync("home();q.focus();q.value='The Station Agent (2003)';q.oninput()");
+       await WaitJS(c,"selected.id==='tt0340377' && selected.desc.length>25 && $('cards').querySelector('img')?.naturalWidth>0","Online search, thumbnail and synopsis");
+       await Task.Delay(600);await Shot("movie-search");
+       await c.ExecuteScriptAsync("$('cards').querySelector('.tile').click();if(!list.includes(detailItem.id))$('detailSave').click()");
+       await WaitJS(c,"details.open && $('synopsis').innerText.length>25 && list.includes('tt0340377')","Movie details and save");
+       await Shot("movie-details");
+       await c.ExecuteScriptAsync("details.close();$('list').click()");
+       await WaitJS(c,"view.some(i=>i.id==='tt0340377' && i.desc)","Saved search title");
+       await c.ExecuteScriptAsync("$('shows').click()");
+       await WaitJS(c,"view.length && view.every(isSeries)","TV Shows section");
+       await Task.Delay(850);await Shot("shows");
+       Size=new Size(810,540);
+       await c.ExecuteScriptAsync("home();q.focus()");
+       await Task.Delay(500);await Shot("compact");
+       Check(await c.ExecuteScriptAsync("document.documentElement.scrollWidth<=innerWidth && document.querySelector('header').scrollWidth<=document.querySelector('header').clientWidth")=="true","Compact header fits window");
+       Size=new Size(1360,855);
+    }
+    await c.ExecuteScriptAsync("home();q.focus();q.value='Breaking Bad (2008)';q.oninput()");
+    await WaitJS(c,"selected.id==='tt0903747' && selected.desc","Series search");
+    await c.ExecuteScriptAsync("document.querySelector('[data-id=tt0903747]').click()");
+    await WaitJS(c,"details.open && detailItem.episodes?.length>=62 && !$('detailPlay').disabled","Series details");
+    await c.ExecuteScriptAsync("$('season').value='2';seasonChanged();$('episode').value='3';episodeChanged()");
+    await WaitJS(c,"details.open && chosenEpisode()?.title==='Bit by a Dead Bee'","Season 2 episode 3");
+    await Task.Delay(700);await Shot("episode");
+    if(episodeCheck){
+       await c.ExecuteScriptAsync("$('detailPlay').click();if($('modal').open)$('choices').firstChild.click()");
+       await WaitFor(()=>active,6000);
+       Check(season==2 && episode==3 && film=="Breaking Bad","Selected series and episode passed to player");
+       await WaitFor(()=>shown||!active,420000);
+       Check(shown && full && matchedYear && !bar.Visible,"Automatic TV playback");
+       await CheckProgress(false);EndSession();Trace("EPISODE PASS");
+    }else Trace("CATALOGUE PASS");
  }
  async Task CheckProgress(bool feature){
     Func<string,Task<string>> probe=script=>playingFrame==null

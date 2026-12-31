@@ -11,7 +11,7 @@ const items=[
  {id:'umbra',title:'Umbra',year:'',genre:'Silent short',time:'16 sec',art:'umbra.jpg',src:'umbra.mp4',desc:'A moon crosses a distant star. For a few seconds, all that remains is a thin ring of light.'},
  ...read('files',[])
 ];
-let list=read('list',[]),linked=read('1408file',''),selected=items[0],listMode=false,view=items,
+let list=read('list',[]),linked=read('1408file',''),selected=items[0],listMode=false,movieMode=false,view=items,
  lastFocus,toastTimer,videoTimer,current=null,custom=null,external=false;
 const q=$('query'), video=$('video');
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,2600);}
@@ -31,8 +31,8 @@ function dialog(tag,heading,body,choices,foot='Esc to go back'){
 function info(){
  dialog('Nocturne   /   Windows','Playback settings',
  'A small model ranks search and playback controls on this PC. Streaming and web searches use the internet.\n\nArrows move focus. Enter selects. Esc goes back. On a site, F7 skips and F8 shows controls.',
- [['Check live directory',directoryTest,'web'],['Playback source',sourcePanel,'web'],['Add video files',()=>send('files',{mode:'add'}),'folder'],['Close',null,'x']],
- 'v0.2   ·   '+(model?.info?.parameters||0)+' learned weights   ·   No AI service');
+ [['Check live directory',directoryTest,'web'],['Movies & TV',catalogueSettings,'refresh'],['Playback source',sourcePanel,'web'],['Add video files',()=>send('files',{mode:'add'}),'folder'],['Close',null,'x']],
+ 'v0.3   ·   '+(model?.info?.parameters||0)+' learned weights   ·   No AI service');
 }
 function directoryTest(){
  if(external||current)return;
@@ -51,11 +51,11 @@ function sourcePanel(){
   if(selected.id!=='umbra')c.push(['Remove from library',()=>{let i=items.indexOf(selected);if(i>1){items.splice(i,1);store('files',items.slice(2));list=list.filter(id=>id!==selected.id);store('list',list);home();toast('Removed from library. Your file is unchanged.')}},'x']);
   c.push(['Back',null,'back']);
   dialog('On this device',selected.title,'Local playback uses the original file on this PC.',c);
- }else dialog('Online search',selected.title,'Nocturne will look for this title on up to five sites in FMHY’s video directory. Site availability varies.',[['Play',play,'play'],['Back',null,'back']]);
+ }else dialog('Online search',selected.title,'Nocturne will look for this title on up to five sites in FMHY’s video directory. Site availability varies.',[['Play',()=>play(),'play'],['Back',null,'back']]);
 }
 function src(item){return item.id==='1408'?linked:item.src}
 function home(){
- q.value='';listMode=false;selected=items[0];render();scrollTo(0,0);
+ q.value='';listMode=false;movieMode=false;onlineResults=[];selected=items[0];render();scrollTo(0,0);
 }
 function updateList(){
  const saved=list.includes(selected.id);
@@ -65,72 +65,40 @@ function updateList(){
 function hero(item){
  selected=item;
  const local=src(item);
- $('image').style.backgroundImage=item.art?'url("'+item.art+'")':'radial-gradient(ellipse at 78% 49%,#28474e,#131c25 42%,#080c12 74%)';
- $('eyebrow').textContent=q.value?'Search result':listMode?'My list':item.id==='1408'?'Featured film':item.id==='umbra'?'Original short':'On this PC';
- $('film').textContent=item.title;$('film').className=item.title.length>6?'small':'';
+ const art=Catalogue.validId(item.id)?Catalogue.artwork(item.id,'background','medium'):item.art;
+ $('image').style.backgroundImage=art?'url("'+art+'")':'radial-gradient(ellipse at 78% 49%,#28474e,#131c25 42%,#080c12 74%)';
+ $('eyebrow').textContent=q.value?'Search result':listMode?'My list':Catalogue.validId(item.id)?(isSeries(item)?'TV series':'Movie spotlight'):item.id==='1408'?'Featured film':item.id==='umbra'?'Original short':'On this PC';
+ $('film').textContent=item.title;$('film').className=item.title.length>25?'small long':item.title.length>6?'small':'';
  $('meta').replaceChildren();
- [item.year,item.genre,item.time,item.rating].filter(Boolean).forEach((s,i)=>{
+ [item.year,item.genre?.split(' · ')[0],item.time,item.rating,item.score?'★ '+item.score.toFixed(1):''].filter(Boolean).forEach((s,i)=>{
    if(i)$('meta').append(document.createElement('i'));
    const tag=document.createElement(s===item.rating?'b':'span');tag.textContent=s;$('meta').append(tag);
  });
- $('blurb').textContent=item.desc;
- $('watch').querySelector('span').textContent=read('resume.'+item.id,0)>2?'Resume':'Play';
+ $('blurb').textContent=item.desc || 'Open the movie details to read more.';
+ $('watch').querySelector('span').textContent=read('resume.'+item.id,0)>2?'Resume':isSeries(item)?'Episodes':'Play';
  $('source').innerHTML=icon(local?'folder':'web');
  $('source').title=local?'Local playback options':'Browser playback via FMHY';
  updateList();
 }
-function render(){
- const value=q.value.trim(),term=value.toLowerCase();
- $('home').classList.toggle('active',!listMode);$('list').classList.toggle('active',listMode);
- $('clear').hidden=!term;document.querySelector('kbd').hidden=!!term;
- const pool=listMode?list.map(id=>items.find(x=>x.id===id)||read('saved.'+id,null)).filter(Boolean):items;
- view=pool.filter(x=>[x.title,x.year,x.genre].join(' ').toLowerCase().includes(term)||term===(x.title+' ('+x.year+')').toLowerCase());
- if(term && !listMode && !view.some(v=>v.title.toLowerCase()===term||term===(v.title+' ('+v.year+')').toLowerCase()||term===(v.title+' '+v.year).toLowerCase())){
-    const match=value.match(/^(.+?)\s+\(?((?:19|20)\d{2})\)?$/);
-    custom={id:'query.'+term,title:match?match[1]:value,year:match?match[2]:'',genre:'Browser search',desc:'Look for this title on sites listed in the video directory. Availability will be checked when you press Play.'};
-    view.push(custom);
- }
- if(!view.length){
-  $('eyebrow').textContent='My list';$('film').textContent=term?'No results':'Save a film';$('film').className='small';
-  $('blurb').textContent=term?'No saved films match this search.':'Select a film on Home and choose My list to keep it here.';
-  $('meta').replaceChildren();$('copy').querySelector('.actions').hidden=true;
- }else{
-  $('copy').querySelector('.actions').hidden=false;hero(view.find(v=>v.id===selected.id)||view[0]);
- }
- $('heading').textContent=term?'Search results':listMode?'My list':'Your library';
- $('cards').replaceChildren();
- for(const item of view){
-  const b=document.createElement('button');b.className='card';b.title='Play '+item.title;
-  b.innerHTML='<span class="poster"></span><span class="badge"></span><strong></strong><small></small>';
-  const pic=b.querySelector('.poster');
-  if(item.art){pic.style.backgroundImage='url("'+item.art+'")';if(item.id==='1408'){pic.style.backgroundPosition='right 57%';pic.style.backgroundSize='155% auto'}}
-  else pic.style.backgroundImage='linear-gradient(140deg,#263944,#29383e,#0c1824)';
-  b.querySelector('strong').textContent=item.title;
-  b.querySelector('.badge').textContent=src(item)?'Local':'Web';
-  b.querySelector('small').textContent=[item.year,item.genre,item.time].filter(Boolean).join('  ·  ');
-  const ratio=read('ratio.'+item.id,0);
-  if(ratio>0){const r=document.createElement('span');r.className='track';r.style.width=(ratio*100)+'%';b.append(r)}
-  b.onfocus=()=>hero(item);b.onclick=()=>{hero(item);play()};
-  $('cards').append(b);
- }
- if(!listMode&&!term){
-   let b=document.createElement('button');b.className='card add';b.innerHTML=icon('folder')+'Open a video file';b.onclick=() =>send('files',{mode:'add'});$('cards').append(b);
- }
+function toggleSaved(item){
+ const saved=list.includes(item.id);
+ list=saved?list.filter(id=>id!==item.id):[item.id,...list];
+ if(item.id.startsWith('query.')||Catalogue.validId(item.id))saved?store('saved.'+item.id,null):saveEntry(item);
+ store('list',list);
+ if(listMode)render();else updateList();
+ return !saved;
 }
-$('save').onclick=()=>{
- const saved=list.includes(selected.id);
- list=saved?list.filter(id=>id!==selected.id):[selected.id,...list];
- if(selected.id.startsWith('query.'))store('saved.'+selected.id,saved?null:selected);
- store('list',list);render();toast(saved?'Removed from My list':'Saved to My list');
-};
-$('home').onclick=home;$('list').onclick=()=>{listMode=true;q.value='';render()};
-$('clear').onclick=()=>{q.value='';q.focus();render()};
+$('save').onclick=()=>toast(toggleSaved(selected)?'Saved to My list':'Removed from My list');
+$('home').onclick=home;
+$('list').onclick=()=>{listMode=true;movieMode=false;q.value='';render();scrollTo(0,0)};
+$('clear').onclick=()=>{home();q.focus()};
 $('add').onclick=()=>send('files',{mode:'add'});
 $('settings').onclick=info;$('source').onclick=sourcePanel;
-q.oninput=()=>{listMode=false;selected={};render()};
-$('watch').onclick=play;
-function play(){
+q.oninput=()=>{listMode=false;movieMode=false;onlineResults=[];selected={};render();scrollTo(0,0);lookup()};
+$('watch').onclick=()=>play();
+function play(episode){
  if(current||external||!selected.title)return;
+ if(isSeries(selected) && !episode?.number){showDetails(selected,document.activeElement);return}
  if(src(selected)){
    current=selected; $('cinema').hidden=false;send('expand');
    video.src=src(current);video.focus();video.play().catch(e=>{
@@ -139,14 +107,14 @@ function play(){
  }
  if(!read('understood.v1',false)){
     dialog('First use','Start browser playback?',
-    'Nocturne will read FMHY’s directory and try up to five independent sites. Those sites receive your search and IP address. The local model only chooses page controls.\n\nOnly play content you have permission to watch. Don’t enter personal or payment details on unfamiliar sites.',
-    [['Continue',()=>{store('understood.v1',true);play()},'play'],['Cancel',null,'back']],'No AI account   ·   Isolated browser session');return;
+    'Nocturne will read FMHY’s directory and try up to five independent sites. Those sites receive your search and IP address. Cinemeta provides search results and MetaHub loads artwork.\n\nOnly play content you have permission to watch. Don’t enter personal or payment details on unfamiliar sites.',
+    [['Continue',()=>{store('understood.v1',true);play(episode)},'play'],['Cancel',null,'back']],'No AI account   ·   Isolated browser session');return;
  }
- external=true;$('progress').hidden=false;$('loadingFilm').textContent=selected.title;
+ external=true;$('progress').hidden=false;$('loadingFilm').textContent=selected.title+(episode?.number?' · S'+episode.season+' E'+episode.number:'');
  $('progress').querySelector('.eyebrow').textContent='Browser playback';
  $('message').textContent='Opening private browser';$('address').textContent='FMHY video directory';
  $('manual').hidden=$('next').hidden=true;$('cancel').focus();
- send('open',{title:selected.title,year:selected.year});
+ send('open',{title:selected.title,year:selected.year,season:episode?.season,episode:episode?.number,episodeTitle:episode?.title});
 }
 let countdown;
 function showDeadline(a){
@@ -162,7 +130,7 @@ function showDeadline(a){
  };
  tick();countdown=setInterval(tick,1000);
 }
-function closeProgress(){clearInterval(countdown);external=false;$('progress').hidden=true;$('watch').focus({preventScroll:true})}
+function closeProgress(){clearInterval(countdown);external=false;$('progress').hidden=true;restoreFocus()}
 $('cancel').onclick=()=>{send('close');closeProgress()};
 $('manual').onclick=()=>send('view');$('next').onclick=()=>send('skip');
 function showControls(){
@@ -176,7 +144,7 @@ function remember(done=false){
 }
 function stop(done=false){
  if(!current)return;remember(done);current=null;video.pause();video.removeAttribute('src');video.load();
- $('cinema').hidden=true;send('shrink');render();$('watch').focus({preventScroll:true});
+ $('cinema').hidden=true;send('shrink');render();restoreFocus();
 }
 video.onloadedmetadata=()=>{if(current){let t=read('resume.'+current.id,0);if(t>2&&t<video.duration-1)video.currentTime=t}};
 video.ontimeupdate=()=>remember();video.onended=()=>stop(true);video.onpause=showControls;
@@ -194,7 +162,7 @@ bridge?.addEventListener('message',event=>{
  }else if(a.kind==='error'){
    closeProgress();
    if(a.diagnostic)dialog('Live directory','Connection failed',a.message,[['Check again',directoryTest,'web'],['Back',null,'back']]);
-   else dialog('Browser playback','Couldn’t start playback',a.message,[['Try again',play,'play'],['Playback source',sourcePanel,'setting'],['Back',null,'back']]);
+   else dialog('Browser playback','Couldn’t start playback',a.message,[['Try again',()=>play(),'play'],['Playback source',sourcePanel,'setting'],['Back',null,'back']]);
  }else if(a.kind==='closed')closeProgress();
  else if(a.kind==='files' && a.items.length){
    if(a.mode==='link'){linked=a.items[0].src;store('1408file',linked);home();toast('Local file linked to 1408');}
@@ -210,9 +178,13 @@ bridge?.addEventListener('message',event=>{
  }
 });
 function move(key){
- const scope=$('modal').open?$('modal'):external?$('progress'):$('screen');
- let els=Array.from(scope.querySelectorAll('button,input')).filter(e=>e.offsetWidth&&e.offsetHeight&&!e.disabled);
+ const scope=$('details').open?$('details'):$('modal').open?$('modal'):external?$('progress'):$('screen');
+ let els=Array.from(scope.querySelectorAll('button,input,select')).filter(e=>e.offsetWidth&&e.offsetHeight&&!e.disabled);
  const now=document.activeElement;
+ if(now?.classList.contains('tile') && now.parentElement.classList.contains('rail') && /Right|Left/.test(key)){
+   (key==='ArrowRight'?now.nextElementSibling:now.previousElementSibling)?.focus();
+   return;
+ }
  if(!els.includes(now)){(els.includes($('watch'))?$('watch'):els[0])?.focus();return}
  const rect=e=>{const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]};
  const [x,y]=rect(now), horizontal=/Left|Right/.test(key),sign=/Left|Up/.test(key)?-1:1;
@@ -221,6 +193,7 @@ function move(key){
 }
 document.addEventListener('keydown',e=>{
  const k=e.key;
+ if(e.target.tagName==='SELECT' && !e.altKey && ['ArrowDown','ArrowUp','Enter',' '].includes(k))return;
  if(current){
    if(k==='Escape'||k==='Backspace'||k==='BrowserBack')stop();
    else if(['Enter',' ','MediaPlayPause'].includes(k))video.paused?video.play():video.pause();
@@ -230,16 +203,15 @@ document.addEventListener('keydown',e=>{
    e.preventDefault();showControls();return;
  }
  if(k==='Escape'||k==='BrowserBack'||(k==='Backspace'&&e.target!==q)){
-  e.preventDefault(); if($('modal').open)$('modal').close();else if(external)$('cancel').click();else{home();$('watch').focus()}return;
+  e.preventDefault(); if($('details').open)$('details').close();else if($('modal').open)$('modal').close();else if(external)$('cancel').click();else{home();$('watch').focus()}return;
  }
  if(k.startsWith('Arrow')){
    if(e.target===q && /Left|Right/.test(k) && q.value)return;e.preventDefault();move(k);return;
  }
- if($('modal').open||external)return;
+ if($('modal').open||$('details').open||external)return;
  if(k==='Enter' && (e.target===q||e.target===document.body)){e.preventDefault();play();return}
  if((k==='/'&&e.target!==q)||(e.ctrlKey&&k.toLowerCase()==='k')){e.preventDefault();q.focus();q.select();return}
- if(e.target!==q && k.length===1 && /[A-Za-z0-9]/.test(k)&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+ if(e.target!==q && e.target.tagName!=='SELECT' && k.length===1 && /[A-Za-z0-9]/.test(k)&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
    e.preventDefault();q.focus();q.value=k;q.oninput();
  }
 },true);
-render();

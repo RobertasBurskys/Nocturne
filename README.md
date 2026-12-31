@@ -2,13 +2,22 @@
 
 Nocturne is a Windows x64 video player with a TV-style library, keyboard navigation and a local model that recognises browser controls. It supports local files and online title searches through the [FMHY video directory](https://fmhy.net/video#stream-aggregators).
 
-![Nocturne home screen with the featured film, watchlist and local library](docs/home.png)
+## Browse movies and TV
+
+On first launch Nocturne loads up to three pages of popular movies and three pages of series from [Cinemeta](https://v3-cinemeta.strem.io/manifest.json). It keeps a local copy for seven days. Later launches show the saved catalogue while a due refresh runs. A failed refresh leaves the last successful data in place. Open **Settings → Movies & TV → Refresh now** to update early.
+
+- Browse Home or open **Movies** or **TV Shows**. Filter by genre, sort loaded titles and choose **Load more** to request another page. Each genre has a separate cache.
+- Type a title in the search field. After a short pause, Nocturne searches both live catalogues for titles beyond the saved pages. Add the release year in parentheses to narrow the results.
+- Select a poster to see the synopsis, runtime, genres and rating when available. Save a title with **My list**. A series also shows released seasons, episode titles and descriptions. The app remembers the most recently selected episode for each series.
+- The catalogue provides metadata. Nocturne checks playback availability separately when you press **Play**. The TV player checks for the requested season and episode before opening fullscreen. If no player confirms the episode, use **View site** during the search to take control.
+
+![Nocturne featured film and local library in the original Windows build](docs/home.png)
 
 ## Run on Windows
 
 1. Install the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if it is missing. The app also needs .NET Framework 4.8 on Windows 10 or 11 x64.
 2. Build from source using the instructions below, or extract the entire portable build. Keep the app folder and three WebView2 DLLs beside `Nocturne.exe`.
-3. Launch `Nocturne.exe`. Select **Umbra** to check local playback. For web playback, search by title, optionally adding a year in parentheses, then select **Play**. The first web search displays a privacy notice.
+3. Launch `Nocturne.exe`. Select **Umbra** to check local playback. For web playback, search by title, optionally adding a year in parentheses, then select **Play**. The first browser playback displays a privacy notice.
 
 Use arrow keys to move, Enter to select, **/** to search and Esc to return home. **View site** gives you manual control during a search. In the browser, F7 tries the next site and F8 toggles the toolbar. See [Start-Here.txt](Start-Here.txt) for local video controls.
 
@@ -23,6 +32,7 @@ The app uses each site's player. Providers, catalogues, runtimes, access require
 ### Privacy and permissions
 
 - Only use content you have permission to watch. The project includes the original 16-second silent short **Umbra**. No feature film, stream links, account data or browser profile is bundled.
+- Catalogue refreshes, genre requests, title searches and episode lookups use Cinemeta. Search text goes to Cinemeta after a short pause while typing. Artwork loads from MetaHub and uses the browser image cache. Both services can see your IP address.
 - Web playback sends your search to third-party sites, which can see your IP address. These sites operate independently. Avoid entering personal or payment information.
 - The library and the InPrivate web player have separate WebView2 views. The player blocks downloads, new windows, permission prompts, external app launches and cross-site top-level navigation. Embedded content still loads from third parties.
 - Watchlist entries, local file paths and local resume points are stored under your Windows profile. Use **Settings → Check live directory** to check connectivity without searching for a title.
@@ -45,21 +55,25 @@ Node.js 18 or newer runs the model tests with no package installation. The Windo
 
 ```powershell
 node model/test.cjs
+node tests/catalogue.cjs
 .\build.ps1 -TestBuild
 Start-Process -FilePath .\build\Test\Nocturne.exe -WindowStyle Hidden -Wait
 Get-Content .\build\Test\report.txt -Tail 25
 ```
 
-The test executable also has two opt-in network checks. `--directory-check` reads the live directory only. `--live-check` searches for the featured film on third-party sites, starts a muted player, measures time and decoded frames, then closes the app. Both append results to `build\Test\report.txt`.
+The test executable also has four opt-in network checks. `--directory-check` reads the live directory only. `--live-check` searches for the featured film on third-party sites, starts a muted player, measures time and decoded frames, then closes the app. `--catalogue-check` exercises live movie and TV browsing, search, filters, saved titles and episode selection. `--episode-check` uses that selection to test muted playback of a specific episode. All checks append results to `build\Test\report.txt`.
 
 ```powershell
 Start-Process -FilePath .\build\Test\Nocturne.exe -ArgumentList '--directory-check' -WindowStyle Hidden -Wait
 Start-Process -FilePath .\build\Test\Nocturne.exe -ArgumentList '--live-check' -WindowStyle Hidden -Wait
+Start-Process -FilePath .\build\Test\Nocturne.exe -ArgumentList '--catalogue-check' -WindowStyle Hidden -Wait
+Start-Process -FilePath .\build\Test\Nocturne.exe -ArgumentList '--episode-check' -WindowStyle Hidden -Wait
 ```
 
 ## Project files
 
 - [Shell.cs](Shell.cs) hosts the library, isolated web player and session controls.
+- [app/catalogue.js](app/catalogue.js) handles metadata, pagination and caching. [app/browse.js](app/browse.js) controls the shelves, poster grid, search, title details and episode selection.
 - [app/navigate.js](app/navigate.js) handles directory parsing and visible page controls. [app/player.js](app/player.js) checks video progress without extracting media URLs.
 - [Verify.cs](Verify.cs) and [fixtures](fixtures) provide integration tests.
 - [model](model) contains the classifier, training script and tests. [demo](demo) includes the procedural short and its generator. The hotel corridor artwork is original generated artwork.

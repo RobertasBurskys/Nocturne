@@ -81,8 +81,35 @@ function navigate(req) {
       (step==='selected' && yearIn(label(data[els.indexOf(choice.el)])))};
   };
   if(/just a moment|security check|captcha|verify you are human|access denied/i.test(document.title))return {status:'missing'};
-  if(stage==='selected'||stage==='player'||(stage==='find'&&pageTitle)){
+  if(stage==='selected'||stage==='season'||stage==='player'||(stage==='find'&&pageTitle)){
     if(!yearConfirmed)return {status:'Checking the release year'};
+    if(req.season && stage!=='player'){
+      if(!pageTitle)return {status:'Checking the series title'};
+      const season=Number(req.season), episode=Number(req.episode);
+      const tag='S'+season+' E'+episode;
+      const controls=els.filter(el=>el.matches('button,a,[role=button],[role=option]') &&
+        !el.closest('form,aside,footer,nav,[aria-label*="similar" i]') &&
+        !/\b(trailer|download|watched|subscribe|sign in|register|buy|rent|preview|advert|sponsor|ad)\b/i.test([el.innerText,el.title,el.getAttribute('aria-label')].join(' ')));
+      const parts=el=>[el.title,el.getAttribute('aria-label'),...el.innerText.split('\n'),
+        ...Array.from(el.childNodes,n=>n.textContent)].map(norm).filter(Boolean);
+      const explicit=new RegExp('^(?:play |watch )?s(?:eason)? ?0*'+season+' ?e(?:pisode)? ?0*'+episode+'$');
+      const playEpisode=el=>click({el,weight:'episode '+tag},'Starting '+tag,'player');
+      const direct=controls.find(el=>parts(el).some(s=>explicit.test(s)));
+      if(direct)return playEpisode(direct);
+      if(stage!=='season'){
+        const picker=controls.find(el=>parts(el).some(s=>s==='season '+season || s==='s'+season));
+        if(picker)return click({el:picker,weight:'season '+season},'Opening season '+season,'season');
+        return {status:'Looking for season '+season};
+      }
+      const number=new RegExp('^e(?:pisode)? ?0*'+episode+'$');
+      const wanted=norm(req.episodeTitle);
+      const row=controls.find(el=>{
+        const labels=parts(el);
+        return wanted && labels.includes(wanted) && labels.some(s=>number.test(s));
+      });
+      if(row)return playEpisode(row);
+      return {status:'Looking for '+tag};
+    }
     const videos=all('video').filter(e=>visible(e) && e.clientWidth>=300 && e.clientHeight>=150).sort((a,b)=>b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight);
     const video=videos[0];
     if((!video || video.paused) && stage!=='player' && (pageTitle||stage==='selected')){

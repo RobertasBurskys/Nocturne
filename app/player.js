@@ -10,6 +10,12 @@ function inspectPlayer(req, video) {
   }
   if(!video)return {};
   const waiting={status:'Connecting to the player',step:'player'};
+  if(req.season){
+    const label=document.title+' '+document.body.innerText.slice(0,240);
+    const match=label.match(/\bs(?:eason)?\s*0*(\d+)[\s:·,./–-]*e(?:pisode)?\s*0*(\d+)\b/i);
+    if(!match)return {status:'Confirming the episode',step:'player'};
+    if(Number(match[1])!==req.season || Number(match[2])!==req.episode)return {status:'missing'};
+  }
   if(video.error || video.ended)return {status:'missing'};
   if(Number.isFinite(video.duration) && !req.fixture){
     // Leave room for both cuts of the featured film. Reject short previews and live feeds.

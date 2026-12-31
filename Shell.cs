@@ -12,7 +12,7 @@ using Microsoft.Web.WebView2.WinForms;
 using System.Reflection;
 [assembly:AssemblyTitle("Nocturne")]
 [assembly:AssemblyDescription("Nocturne cinema for Windows")]
-[assembly:AssemblyVersion("0.2.0.0")]
+[assembly:AssemblyVersion("0.3.0.0")]
 
 partial class Shell : Form {
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
@@ -39,7 +39,8 @@ partial class Shell : Form {
     bool full, active, scanning, waiting, changing, shown, frozen;
     Rectangle restore;
     FormWindowState oldWindow;
-    int number, generation, navCount;
+    int number, generation, navCount, season, episode;
+    string episodeTitle="";
     bool fixtureMode=false, matchedYear;
     DateTime since;
     string latest="";
@@ -55,10 +56,10 @@ partial class Shell : Form {
         profile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Nocturne","Browser");
         #if VERIFY
         testing=true;
-        fixtureMode=!directoryCheck && !liveCheck;
+        fixtureMode=!directoryCheck && !liveCheck && !episodeCheck;
         if(fixtureMode)dir="https://directory.test/directory.html";
         Opacity=0; ShowInTaskbar=false;
-        profile=Path.Combine(root,"test-profile");
+        profile=Path.Combine(root,catalogueCheck?"catalogue-profile":"test-profile");
         #endif
         home.Dock=DockStyle.Fill;home.DefaultBackgroundColor=BackColor; Controls.Add(home);
         bar.Dock=DockStyle.Top;bar.Height=55;bar.BackColor=Color.FromArgb(16,19,23);bar.Visible=false;
@@ -110,7 +111,8 @@ partial class Shell : Form {
                     case "shrink": if(!active) Toggle(false);break;
                     case "open":
                         if(!active && !String.IsNullOrWhiteSpace(a.title) && a.title.Length<=100){
-                            checkOnly=false;film=a.title.Trim();year=a.year??"";StartSession();
+                            checkOnly=false;film=a.title.Trim();year=a.year??"";
+                            season=a.season;episode=a.episode;episodeTitle=a.episodeTitle??"";StartSession();
                         }
                         break;
                     case "check":
@@ -123,11 +125,14 @@ partial class Shell : Form {
             }catch(Exception ex){Tell(new{kind="error",message=ex.Message});}
         };
         #if VERIFY
+        if(!catalogueCheck && !episodeCheck)await c.AddScriptToExecuteOnDocumentCreatedAsync("window.nocturneTest='offline'");
         c.NavigationCompleted+=(s,e)=>{if(e.IsSuccess)BeginInvoke(new Action(RunTests));};
         #endif
         c.Navigate(localUrl);
     }
     class Command{
+        public int season{get;set;} public int episode{get;set;}
+        public string episodeTitle{get;set;}
         public string op{get;set;} public string title{get;set;} public string year{get;set;} public string mode{get;set;}
     }
     void Restrict(CoreWebView2 c) {
@@ -236,7 +241,7 @@ partial class Shell : Form {
     }
     void OpenSite(int index){
         if(!active || web==null || index<0)return;
-        if(index>=urls.Length){Fail("No matching film started. Try another search or choose a video file.");return;}
+        if(index>=urls.Length){Fail(season>0?"No site could confirm and play that episode. Try another episode or use View site during a search.":"No matching film started. Try another search or choose a video file.");return;}
         generation++;
         number=index;stage="find";host=Canon(new Uri(urls[index]).Host);
         matchedYear=String.IsNullOrEmpty(year);
@@ -264,7 +269,7 @@ partial class Shell : Form {
     async Task<State> InspectFrame(State target,int g){
         // Only the visible frame nominated by the title page can start playback.
         // Frame scripts never search, follow links or click site controls.
-        string options=json.Serialize(new{target.origin,target.width,target.height,title=film,year=year,fixture=fixtureMode});
+        string options=json.Serialize(new{target.origin,target.width,target.height,title=film,year=year,season=season,episode=episode,fixture=fixtureMode});
         foreach(var frame in frames.ToArray()){
             if(!active || g!=generation || frozen || changing)return null;
             if(frame.IsDestroyed()!=0)continue;
@@ -294,7 +299,7 @@ partial class Shell : Form {
         try{
             var c=web.CoreWebView2;
             if(!WebURL(c.Source) || Canon(new Uri(c.Source).Host)!=host)return;
-            string req=json.Serialize(new{title=film,year=year,stage=stage,elapsed=elapsed,fixture=fixtureMode,matchedYear=matchedYear});
+            string req=json.Serialize(new{title=film,year=year,season=season,episode=episode,episodeTitle=episodeTitle,stage=stage,elapsed=elapsed,fixture=fixtureMode,matchedYear=matchedYear});
             var task=c.ExecuteScriptAsync("(function(req){"+js+"\nreturn navigate(req);})("+req+")");
             if(await Task.WhenAny(task,Task.Delay(2400))!=task || !active || g!=generation)return;
             var a=json.Deserialize<State>(await task);
