@@ -11,6 +11,7 @@ partial class Shell{
  bool liveCheck=Environment.GetCommandLineArgs().Contains("--live-check");
  bool catalogueCheck=Environment.GetCommandLineArgs().Contains("--catalogue-check");
  bool episodeCheck=Environment.GetCommandLineArgs().Contains("--episode-check");
+ bool sportsCheck=Environment.GetCommandLineArgs().Contains("--sports-check");
  void Trace(string s){File.AppendAllText(Path.Combine(root,"report.txt"),DateTime.UtcNow.ToString("T")+" | "+s+"\r\n");}
  async Task WaitFor(Func<bool> predicate,int max=11000){
    var a=DateTime.UtcNow;
@@ -28,6 +29,7 @@ partial class Shell{
  async void RunTests(){
    try {
     var c=home.CoreWebView2;
+    if(sportsCheck){await CheckSports(c);Close();return;}
     if(catalogueCheck || episodeCheck){
         await CheckCatalogue(c);Close();return;
     }
@@ -93,6 +95,50 @@ partial class Shell{
    }
    try{if(web!=null) Trace(await web.CoreWebView2.ExecuteScriptAsync("document.title+' '+JSON.stringify(document.documentElement.dataset)+' '+document.body.innerText.slice(0,250)"));}catch{}
    Close();
+ }
+ async Task CheckSports(CoreWebView2 c){
+    Check(!SportsPlayer("https://strmfree.st.evil.example/embed/hockey/abc") && !SportsPlayer("https://strmfree.st/embed/sport/name?go=evil") &&
+          SportsPlayer("https://embed.sportsbite.org/schedule-embed/embed/evt-abc-123"),"Player URL restrictions");
+    await c.ExecuteScriptAsync("localStorage.clear();$('sports').click()");
+    await WaitJS(c,"!SportsView.busy && !!document.querySelector('.eventCard')","Sports populated");
+    await Task.Delay(1000);
+    Trace(await c.ExecuteScriptAsync("({periods:$('periods').innerText,types:$('sportType').innerText,warning:$('sportsWarning').innerText,logos:[...document.querySelectorAll('.crest img')].filter(i=>i.naturalWidth).length,players:document.querySelectorAll('.hasPlayer').length})"));
+    await Shot("sports");
+    await c.ExecuteScriptAsync(@"window.scrollCard=document.querySelectorAll('.eventCard')[Math.floor(document.querySelectorAll('.eventCard').length/2)];
+        scrollCard.focus();scrollCard.scrollIntoView({block:'center'});window.cardTop=scrollCard.getBoundingClientRect().top;
+        $('refreshSports').click()");
+    await WaitJS(c,"!SportsView.busy","Refresh completed");
+    Check(await c.ExecuteScriptAsync("document.activeElement.dataset.event===scrollCard.dataset.event && Math.abs(document.activeElement.getBoundingClientRect().top-cardTop)<10")=="true","Refresh preserves scroll position and focused event");
+    await Shot("sport-later");
+    await c.ExecuteScriptAsync("scrollTo(0,0)");
+    await c.ExecuteScriptAsync("(document.querySelector('.eventCard:not(:has(.hasPlayer))')||document.querySelector('.eventCard')).click()");
+    Check(await c.ExecuteScriptAsync("$('eventDialog').open && !!$('eventTitle').innerText && !!$('eventActions').innerText")=="true","Event details");
+    await Shot("sport-event");
+    await c.ExecuteScriptAsync("$('closeEvent').click();q.value='zzzzzzzzzz';q.oninput()");
+    Check(await c.ExecuteScriptAsync("!!document.querySelector('.emptyGames') && sportMode")=="true","Sports-only search");
+    await c.ExecuteScriptAsync("$('clear').click();$('sportType').selectedIndex=1;$('sportType').onchange()");
+    Check(await c.ExecuteScriptAsync("[...document.querySelectorAll('.eventCard')].every(b=>b.dataset.match.startsWith($('sportType').value+'|'))")=="true","Sport filter");
+    await c.ExecuteScriptAsync("$('sportType').selectedIndex=0;document.querySelector('[data-period=soon]').click()");
+    Check(await c.ExecuteScriptAsync("!document.querySelector('.eventCard:not(.soon)')")=="true","Starting soon filter");
+    Size=new Size(810,540);
+    await c.ExecuteScriptAsync("document.querySelector('[data-period=all]').click();q.blur()");
+    await Shot("sports-compact");
+    Check(await c.ExecuteScriptAsync("document.documentElement.scrollWidth<=innerWidth")=="true","Compact window fits");
+    if(await c.ExecuteScriptAsync("!!document.querySelector('.eventCard.live .hasPlayer')")=="true"){
+        await c.ExecuteScriptAsync("document.querySelector('.eventCard.live .hasPlayer').click()");
+        await Shot("sport-live");
+        Check(await c.ExecuteScriptAsync("!!$('sportsPlayer0')")=="true","Linked live event");
+        if(Environment.GetCommandLineArgs().Contains("--sports-player-check")){
+            await c.ExecuteScriptAsync("$('sportsPlayer0').click();if($('modal').open)$('choices').firstChild.click()");
+            await WaitFor(()=>active,5000);await WaitFor(()=>shown||!active,35000);
+            Check(active && shown && full && stage=="sports" && !web.CoreWebView2.Settings.IsWebMessageEnabled,"Isolated sports player page");
+            EndSession();
+            await WaitJS(c,"!external && sportMode && document.activeElement.classList.contains('eventCard')","Return to event");
+        }else await c.ExecuteScriptAsync("$('closeEvent').click()");
+    }
+    await c.ExecuteScriptAsync("$('shows').click()");
+    Check(await c.ExecuteScriptAsync("!sportMode && movieMode && $('sportsPage').hidden && q.placeholder==='Movies & TV'")=="true","Return to TV");
+    Trace("SPORTS PASS");
  }
  async Task WaitJS(CoreWebView2 c,string condition,string label){
     for(int i=0;i<110;i++){

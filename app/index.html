@@ -2,14 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' file:; img-src 'self' data: https://images.metahub.space; connect-src https://v3-cinemeta.strem.io https://cinemeta-catalogs.strem.io; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' file:; img-src 'self' data: https://images.metahub.space https://a.espncdn.com https://sportsbite.org/img/; connect-src https://v3-cinemeta.strem.io https://cinemeta-catalogs.strem.io https://site.api.espn.com https://sportsbite.org/api/schedule https://strmfree.pk/api/v1/streams; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Nocturne</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="browse.css">
+<link rel="stylesheet" href="sports.css">
 <script src="agent-model.js" defer></script>
 <script src="catalogue.js" defer></script>
 <script src="app.js" defer></script>
+<script src="sports-data.js" defer></script>
+<script src="sports.js" defer></script>
 <script src="browse.js" defer></script>
 </head>
 <body>
@@ -23,6 +26,7 @@
 <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H3l8-8M3 12l8 8"/></symbol>
 <symbol id="chevron" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
 <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 9a8.5 8.5 0 1 0 0 6M20 3v6h-6"/></symbol>
+<symbol id="broadcast" viewBox="0 0 24 24"><path d="M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14M8 8a6 6 0 0 0 0 8M16 8a6 6 0 0 1 0 8"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></symbol>
 <symbol id="folder" viewBox="0 0 24 24"><path d="M2.5 18V6q0-2 2-2H9l3 3h8q1.5 0 1.5 2v9q0 2-2 2h-15q-2 0-2-2z"/></symbol>
 <symbol id="web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/><path d="M3 12h18"/></symbol>
 </defs></svg>
@@ -30,11 +34,29 @@
 <div id="hero"><div id="image"></div><div class="fade"></div></div>
 <header>
 <div id="logo" aria-label="Nocturne"><svg viewBox="0 0 46 40" class="mark"><path d="M3 34V4l29 17-10 6L13 22v6Z" fill="#ffcc84"/><path d="M43 6v28L14 17l10-6 9 5v-5Z" fill="#ff9857"/></svg>NOCTURNE</div>
-<nav><button id="home" class="active">Home</button><button id="movies">Movies</button><button id="shows">TV Shows</button><button id="list">My list</button></nav>
+<nav><button id="home" class="active">Home</button><button id="movies">Movies</button><button id="shows">TV Shows</button><button id="sports">Sports</button><button id="list">My list</button></nav>
 <div class="flex"></div>
 <label id="find"><svg><use href="#search"/></svg><input spellcheck="false" id="query" placeholder="Movies &amp; TV" autocomplete="off" maxlength="96" aria-label="Search movies and TV on Cinemeta"><kbd>/</kbd><button id="clear" title="Clear search" hidden><svg><use href="#x"/></svg></button></label>
 <button class="round" id="settings" title="Settings and controls" aria-label="Settings and controls"><svg><use href="#setting"/></svg></button>
 </header>
+<section id="sportsPage" hidden aria-labelledby="sportsTitle">
+ <div class="sportsHeading">
+  <h2 id="sportsTitle">Live sports</h2>
+  <span id="updated" role="status"></span>
+  <button id="refreshSports" class="round" aria-label="Refresh sports" title="Refresh sports"><svg><use href="#refresh"/></svg></button>
+ </div>
+ <div class="sportControls">
+  <div id="periods" aria-label="Event time">
+   <button data-period="all">All events <span></span></button>
+   <button data-period="live">Live now <span></span></button>
+   <button data-period="soon">Next 2 hours <span></span></button>
+   <button data-period="later">Later <span></span></button>
+  </div>
+  <select id="sportType" aria-label="Filter by sport"><option value="">All sports</option></select>
+ </div>
+ <p id="sportsWarning" hidden></p>
+ <div id="schedule"></div>
+</section>
 <section id="copy">
 <div class="eyebrow" id="eyebrow">Featured film</div>
 <h1 id="film">1408</h1>
@@ -63,6 +85,18 @@
  <button id="more" class="glass" hidden>Load more movies</button>
 </section>
 </main>
+<dialog id="eventDialog" aria-labelledby="eventTitle">
+ <button class="round" id="closeEvent" aria-label="Close event"><svg><use href="#x"/></svg></button>
+ <div id="eventArt"></div>
+ <div class="eventInfo">
+  <div class="eyebrow" id="eventSport"></div>
+  <h2 id="eventTitle"></h2>
+  <p id="eventTime"></p>
+  <p id="eventVenue"></p>
+  <div id="eventActions"></div>
+  <p id="eventSource"></p>
+ </div>
+</dialog>
 <dialog id="details" aria-labelledby="detailTitle">
  <div id="detailArt"></div>
  <button class="round" id="dismiss" aria-label="Close details"><svg><use href="#x"/></svg></button>

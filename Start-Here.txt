@@ -1,4 +1,4 @@
-NOCTURNE    /    WINDOWS x64    /    0.3
+NOCTURNE    /    WINDOWS x64    /    0.4
 
 Extract the complete folder, then launch Nocturne.exe. Keep the app folder and all three Microsoft libraries beside the executable. Windows 10 or 11 x64, .NET Framework 4.8 and the Microsoft Edge WebView2 Runtime are required. This build is unsigned.
 
@@ -9,7 +9,12 @@ Choose Movies or TV Shows to browse posters and filter by genre. Select a title 
 
 Search text goes to Cinemeta after you pause typing so you can find titles beyond the weekly list. Artwork loads from MetaHub. Both services can see your IP address. Some titles lack information or artwork. A listing cannot guarantee playback.
 
-PLAYBACK
+LIVE SPORTS
+Open Sports to see live events and the next 24 hours in your local time. Select Live now, Next 2 hours or Later, choose a sport, or type a team or league in the search box. The guide checks active schedules every two minutes while open. The circular arrow refreshes all schedules.
+
+Select any card for event details. A broadcast icon means a provider lists a player. Choose a player to open it, then Esc to return to the event list. Coverage varies and some players may be offline. SportsBite, StreamFree and ESPN supply the schedules and images and can see your IP address. Sports searches stay on this PC.
+
+MOVIE AND TV PLAYBACK
 Search for 1408 or select its featured Play button. The first browser playback shows a privacy notice. The app reads FMHY's current video directory over the internet, then tries up to five sites in order. A Web badge means the app will search for a film. It does not confirm availability or permission to stream. Only use sources you are authorised to watch. The feature film is not included.
 
 The local model reads button labels and other page information. There are no AI keys, paid inference requests or remote model downloads. Web searches still send your title and IP address to independent sites. Use caution with unfamiliar sites and never enter passwords or payment details in this prototype. Browser automation can pick the wrong control. Leave an unexpected page with Esc.

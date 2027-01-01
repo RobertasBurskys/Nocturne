@@ -13,6 +13,14 @@ On first launch Nocturne loads up to three pages of popular movies and three pag
 
 ![Nocturne featured film and local library in the original Windows build](docs/home.png)
 
+## Live sports
+
+Choose **Sports** to browse events in progress and the next 24 hours in your local time. Filter by sport, choose **Live now**, **Next 2 hours** or **Later**, or type a team or league. Select a card to see the start time, venue and live score when supplied. Missing crests fall back to team initials.
+
+The guide combines [SportsBite](https://sportsbite.org/api) and [StreamFree](https://strmfree.pk/api) from [FMHY’s Live Sports section](https://fmhy.net/video#live-sports) with [ESPN scoreboards](https://www.espn.com/). It checks active feeds every two minutes while the guide is open. Inactive feeds can take up to 15 minutes to refresh. Use the circular arrow to check all feeds immediately. After five minutes without a fresh live update, an event loses its live badge. Cached results expire after 30 minutes.
+
+A broadcast icon means a provider lists an event player. Choose the provider in the details to open its controls in the separate InPrivate view. **Esc** returns to the guide. Coverage varies by sport, feed and region. The schedule includes events without a player, and a listed player can still be offline.
+
 ## Run on Windows
 
 1. Install the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if it is missing. The app also needs .NET Framework 4.8 on Windows 10 or 11 x64.
@@ -33,6 +41,7 @@ The app uses each site's player. Providers, catalogues, runtimes, access require
 
 - Only use content you have permission to watch. The project includes the original 16-second silent short **Umbra**. No feature film, stream links, account data or browser profile is bundled.
 - Catalogue refreshes, genre requests, title searches and episode lookups use Cinemeta. Search text goes to Cinemeta after a short pause while typing. Artwork loads from MetaHub and uses the browser image cache. Both services can see your IP address.
+- The Sports tab requests schedules and team images from SportsBite, StreamFree and ESPN. These providers can see your IP address. Sports searches filter the schedule locally. Nocturne stores the latest schedule in its local WebView2 profile.
 - Web playback sends your search to third-party sites, which can see your IP address. These sites operate independently. Avoid entering personal or payment information.
 - The library and the InPrivate web player have separate WebView2 views. The player blocks downloads, new windows, permission prompts, external app launches and cross-site top-level navigation. Embedded content still loads from third parties.
 - Watchlist entries, local file paths and local resume points are stored under your Windows profile. Use **Settings → Check live directory** to check connectivity without searching for a title.
@@ -56,12 +65,13 @@ Node.js 18 or newer runs the model tests with no package installation. The Windo
 ```powershell
 node model/test.cjs
 node tests/catalogue.cjs
+node tests/sports.cjs
 .\build.ps1 -TestBuild
 Start-Process -FilePath .\build\Test\Nocturne.exe -WindowStyle Hidden -Wait
 Get-Content .\build\Test\report.txt -Tail 25
 ```
 
-The test executable also has four opt-in network checks. `--directory-check` reads the live directory only. `--live-check` searches for the featured film on third-party sites, starts a muted player, measures time and decoded frames, then closes the app. `--catalogue-check` exercises live movie and TV browsing, search, filters, saved titles and episode selection. `--episode-check` uses that selection to test muted playback of a specific episode. All checks append results to `build\Test\report.txt`.
+The test executable also has opt-in network checks. `--directory-check` reads the live directory only. `--live-check` searches for the featured film on third-party sites, starts a muted player, measures time and decoded frames, then closes the app. `--catalogue-check` exercises live movie and TV browsing, search, filters, saved titles and episode selection. `--episode-check` uses that selection to test muted playback of a specific episode. `--sports-check` tests live schedules, card details, filters, refresh and compact layout. Add `--sports-player-check` to open a listed live player page when available and check the return to the guide. All checks append results to `build\Test\report.txt`.
 
 ```powershell
 Start-Process -FilePath .\build\Test\Nocturne.exe -ArgumentList '--directory-check' -WindowStyle Hidden -Wait

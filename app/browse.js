@@ -42,7 +42,7 @@ function catalogueSettings(){
 function openMovies(feed=catalogue){
  if(feed!==selectedFeed){genre.value='';sort.value='popular'}
  selectedFeed=feed;
- q.value='';listMode=false;movieMode=true;onlineResults=[];
+ q.value='';listMode=false;movieMode=true;sportMode=false;onlineResults=[];
  render();scrollTo(0,0);loadFeed(genre.value);
 }
 $('movies').onclick=()=>openMovies();
@@ -262,6 +262,8 @@ function renderRows(films,series){
 
 function render(){
  clearTimeout(previewTimer);
+ SportsView.sync();
+ if(sportMode)return;
  const value=q.value.trim(),term=value.toLowerCase(),isHome=!movieMode && !listMode && !term;
  const feeds=[...catalogue.all(),...shows.all()],films=catalogue.feed()?.films||[];
  const all=Catalogue.unique([...items,...feeds,...onlineResults]);
@@ -320,7 +322,7 @@ function lookup(delay=430){
  if(!query || window.nocturneTest==='offline')return;
  status.disabled=true;status.textContent='Searching Cinemeta…';
  searchTimer=setTimeout(async()=>{
-   const currentQuery=()=>version===searchVersion && q.value.trim()===query && !listMode && !movieMode;
+   const currentQuery=()=>version===searchVersion && q.value.trim()===query && !listMode && !movieMode && !sportMode;
    if(!currentQuery())return;
    try{
      const match=query.match(/^(.+?)\s+\(?((?:18|19|20)\d{2})\)?$/);

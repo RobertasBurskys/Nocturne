@@ -11,7 +11,7 @@ const items=[
  {id:'umbra',title:'Umbra',year:'',genre:'Silent short',time:'16 sec',art:'umbra.jpg',src:'umbra.mp4',desc:'A moon crosses a distant star. For a few seconds, all that remains is a thin ring of light.'},
  ...read('files',[])
 ];
-let list=read('list',[]),linked=read('1408file',''),selected=items[0],listMode=false,movieMode=false,view=items,
+let list=read('list',[]),linked=read('1408file',''),selected=items[0],listMode=false,movieMode=false,sportMode=false,view=items,
  lastFocus,toastTimer,videoTimer,current=null,custom=null,external=false;
 const q=$('query'), video=$('video');
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,2600);}
@@ -29,10 +29,16 @@ function dialog(tag,heading,body,choices,foot='Esc to go back'){
  $('choices').querySelector('button')?.focus();
 }
 function info(){
+ if(sportMode){
+   dialog('Nocturne   /   Sports','Live sports guide',
+     'The guide checks active schedules every two minutes. Select an event for details. The broadcast icon means a player is listed. Press Esc to return to the guide.\n\nSportsBite, StreamFree and ESPN provide event data and team images. They can see your IP address. Sports search stays on this PC.',
+     [['Refresh schedules',()=>SportsView.refresh(true),'refresh'],['Back to sports',null,'back']]);
+   return;
+ }
  dialog('Nocturne   /   Windows','Playback settings',
  'A small model ranks search and playback controls on this PC. Streaming and web searches use the internet.\n\nArrows move focus. Enter selects. Esc goes back. On a site, F7 skips and F8 shows controls.',
  [['Check live directory',directoryTest,'web'],['Movies & TV',catalogueSettings,'refresh'],['Playback source',sourcePanel,'web'],['Add video files',()=>send('files',{mode:'add'}),'folder'],['Close',null,'x']],
- 'v0.3   ·   '+(model?.info?.parameters||0)+' learned weights   ·   No AI service');
+ 'v0.4   ·   '+(model?.info?.parameters||0)+' learned weights   ·   No AI service');
 }
 function directoryTest(){
  if(external||current)return;
@@ -55,7 +61,7 @@ function sourcePanel(){
 }
 function src(item){return item.id==='1408'?linked:item.src}
 function home(){
- q.value='';listMode=false;movieMode=false;onlineResults=[];selected=items[0];render();scrollTo(0,0);
+ q.value='';listMode=false;movieMode=false;sportMode=false;onlineResults=[];selected=items[0];render();scrollTo(0,0);
 }
 function updateList(){
  const saved=list.includes(selected.id);
@@ -90,11 +96,14 @@ function toggleSaved(item){
 }
 $('save').onclick=()=>toast(toggleSaved(selected)?'Saved to My list':'Removed from My list');
 $('home').onclick=home;
-$('list').onclick=()=>{listMode=true;movieMode=false;q.value='';render();scrollTo(0,0)};
-$('clear').onclick=()=>{home();q.focus()};
+$('list').onclick=()=>{listMode=true;movieMode=false;sportMode=false;q.value='';render();scrollTo(0,0)};
+$('clear').onclick=()=>{if(sportMode){q.value='';q.oninput()}else home();q.focus()};
 $('add').onclick=()=>send('files',{mode:'add'});
 $('settings').onclick=info;$('source').onclick=sourcePanel;
-q.oninput=()=>{listMode=false;movieMode=false;onlineResults=[];selected={};render();scrollTo(0,0);lookup()};
+q.oninput=()=>{
+ if(sportMode){SportsView.filter();return}
+ listMode=false;movieMode=false;onlineResults=[];selected={};render();scrollTo(0,0);lookup();
+};
 $('watch').onclick=()=>play();
 function play(episode){
  if(current||external||!selected.title)return;
@@ -120,7 +129,7 @@ let countdown;
 function showDeadline(a){
  clearInterval(countdown);
  const note=$('searchNote');
- note.textContent='Esc returns home';
+ note.textContent=a.sports?'Esc returns to sports':'Esc returns home';
  if(!a.player || a.attempt>=a.total)return;
  const deadline=Date.now()+a.remaining*1000;
  const tick=()=>{
@@ -130,7 +139,7 @@ function showDeadline(a){
  };
  tick();countdown=setInterval(tick,1000);
 }
-function closeProgress(){clearInterval(countdown);external=false;$('progress').hidden=true;restoreFocus()}
+function closeProgress(){clearInterval(countdown);external=false;$('progress').hidden=true;if(sportMode)SportsView.back();else restoreFocus()}
 $('cancel').onclick=()=>{send('close');closeProgress()};
 $('manual').onclick=()=>send('view');$('next').onclick=()=>send('skip');
 function showControls(){
@@ -158,10 +167,11 @@ bridge?.addEventListener('message',event=>{
  if(a.kind==='progress'){
   showDeadline(a);
   $('message').textContent=a.message;$('address').textContent=(a.attempt?'Site '+a.attempt+' of '+a.total+'   ·   ':'')+a.site;
-  $('manual').hidden=!a.attempt;$('next').hidden=!a.attempt||a.attempt===a.total;
+  $('manual').hidden=!!a.sports||!a.attempt;$('next').hidden=!!a.sports||!a.attempt||a.attempt===a.total;
  }else if(a.kind==='error'){
    closeProgress();
-   if(a.diagnostic)dialog('Live directory','Connection failed',a.message,[['Check again',directoryTest,'web'],['Back',null,'back']]);
+   if(a.sports)dialog('Sports','Player unavailable',a.message,[['Back to events',null,'back']]);
+   else if(a.diagnostic)dialog('Live directory','Connection failed',a.message,[['Check again',directoryTest,'web'],['Back',null,'back']]);
    else dialog('Browser playback','Couldn’t start playback',a.message,[['Try again',()=>play(),'play'],['Playback source',sourcePanel,'setting'],['Back',null,'back']]);
  }else if(a.kind==='closed')closeProgress();
  else if(a.kind==='files' && a.items.length){
@@ -178,7 +188,7 @@ bridge?.addEventListener('message',event=>{
  }
 });
 function move(key){
- const scope=$('details').open?$('details'):$('modal').open?$('modal'):external?$('progress'):$('screen');
+ const scope=$('eventDialog').open?$('eventDialog'):$('details').open?$('details'):$('modal').open?$('modal'):external?$('progress'):$('screen');
  let els=Array.from(scope.querySelectorAll('button,input,select')).filter(e=>e.offsetWidth&&e.offsetHeight&&!e.disabled);
  const now=document.activeElement;
  if(now?.classList.contains('tile') && now.parentElement.classList.contains('rail') && /Right|Left/.test(key)){
@@ -203,13 +213,13 @@ document.addEventListener('keydown',e=>{
    e.preventDefault();showControls();return;
  }
  if(k==='Escape'||k==='BrowserBack'||(k==='Backspace'&&e.target!==q)){
-  e.preventDefault(); if($('details').open)$('details').close();else if($('modal').open)$('modal').close();else if(external)$('cancel').click();else{home();$('watch').focus()}return;
+  e.preventDefault(); if($('eventDialog').open)$('eventDialog').close();else if($('details').open)$('details').close();else if($('modal').open)$('modal').close();else if(external)$('cancel').click();else{home();$('watch').focus()}return;
  }
  if(k.startsWith('Arrow')){
    if(e.target===q && /Left|Right/.test(k) && q.value)return;e.preventDefault();move(k);return;
  }
- if($('modal').open||$('details').open||external)return;
- if(k==='Enter' && (e.target===q||e.target===document.body)){e.preventDefault();play();return}
+ if($('modal').open||$('details').open||$('eventDialog').open||external)return;
+ if(k==='Enter' && (e.target===q||e.target===document.body)){e.preventDefault();if(sportMode)$('schedule').querySelector('button')?.click();else play();return}
  if((k==='/'&&e.target!==q)||(e.ctrlKey&&k.toLowerCase()==='k')){e.preventDefault();q.focus();q.select();return}
  if(e.target!==q && e.target.tagName!=='SELECT' && k.length===1 && /[A-Za-z0-9]/.test(k)&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
    e.preventDefault();q.focus();q.value=k;q.oninput();

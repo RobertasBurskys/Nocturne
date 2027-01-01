@@ -12,7 +12,7 @@ using Microsoft.Web.WebView2.WinForms;
 using System.Reflection;
 [assembly:AssemblyTitle("Nocturne")]
 [assembly:AssemblyDescription("Nocturne cinema for Windows")]
-[assembly:AssemblyVersion("0.3.0.0")]
+[assembly:AssemblyVersion("0.4.0.0")]
 
 partial class Shell : Form {
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
@@ -27,6 +27,7 @@ partial class Shell : Form {
     readonly WebView2 home = new WebView2();
     readonly Panel bar=new Panel();
     readonly Label notice=new Label();
+    readonly Button skip;
     readonly Timer clock=new Timer(){Interval=500};
     WebView2 web;
     readonly List<CoreWebView2Frame> frames=new List<CoreWebView2Frame>();
@@ -56,15 +57,15 @@ partial class Shell : Form {
         profile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Nocturne","Browser");
         #if VERIFY
         testing=true;
-        fixtureMode=!directoryCheck && !liveCheck && !episodeCheck;
+        fixtureMode=!directoryCheck && !liveCheck && !episodeCheck && !sportsCheck;
         if(fixtureMode)dir="https://directory.test/directory.html";
         Opacity=0; ShowInTaskbar=false;
-        profile=Path.Combine(root,catalogueCheck?"catalogue-profile":"test-profile");
+        profile=Path.Combine(root,sportsCheck?"sports-profile":catalogueCheck?"catalogue-profile":"test-profile");
         #endif
         home.Dock=DockStyle.Fill;home.DefaultBackgroundColor=BackColor; Controls.Add(home);
         bar.Dock=DockStyle.Top;bar.Height=55;bar.BackColor=Color.FromArgb(16,19,23);bar.Visible=false;
         var left=Btn("‹  Back",95,DockStyle.Left, delegate{ EndSession(); });
-        var skip=Btn("Next site  ›",114,DockStyle.Right, delegate{Next();});
+        skip=Btn("Next site  ›",114,DockStyle.Right, delegate{Next();});
         var collapse=Btn("Hide   F8",108,DockStyle.Right, delegate{bar.Visible=false; if(web!=null)web.Focus();});
         var reload=Btn("Retry",85,DockStyle.Right, delegate{if(web!=null && number>=0) OpenSite(number);});
         notice.Font=new Font("Segoe UI",10);notice.Dock=DockStyle.Fill;notice.TextAlign=ContentAlignment.MiddleLeft;
@@ -118,6 +119,13 @@ partial class Shell : Form {
                     case "check":
                         if(!active){checkOnly=true;film="";year="";StartSession();}
                         break;
+                    case "sports":
+                        if(!active){
+                            var sources=(a.players??new string[0]).Where(SportsPlayer).Distinct().Take(2).ToArray();
+                            if(sources.Length==0)Tell(new{kind="error",sports=true,message="No supported players are listed for this event."});
+                            else{checkOnly=false;season=episode=0;StartSession(sources);}
+                        }
+                        break;
                     case "close": EndSession();break;
                     case "skip": if(active && number>=0) Next();break;
                     case "view": if(active && number>=0) ShowWeb("Manual control   ·   Esc returns home",true); break;
@@ -131,6 +139,7 @@ partial class Shell : Form {
         c.Navigate(localUrl);
     }
     class Command{
+        public string[] players{get;set;}
         public int season{get;set;} public int episode{get;set;}
         public string episodeTitle{get;set;}
         public string op{get;set;} public string title{get;set;} public string year{get;set;} public string mode{get;set;}
@@ -175,12 +184,17 @@ partial class Shell : Form {
             u.UserInfo=="" && u.HostNameType==UriHostNameType.Dns && u.Host.Contains(".") &&
             !u.Host.EndsWith(".local") && !u.Host.EndsWith(".internal") && !u.Host.EndsWith(".localhost");
     }
-    async void StartSession(){
+    static bool SportsPlayer(string url){
+        return !String.IsNullOrEmpty(url) && url.Length<=320 && System.Text.RegularExpressions.Regex.IsMatch(url,
+            @"\Ahttps://(?:(?:strmfree\.(?:st|pk)|streamfree\.top)/embed/[a-z0-9_-]+/[a-z0-9_-]+|embed\.sportsbite\.org/schedule-embed/embed/evt-[a-z0-9-]+)\z",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    }
+    async void StartSession(string[] sports=null){
         int g=++generation;
-        string directory=dir;reason="";
-        active=true;waiting=false;shown=false;frozen=false;number=-1;urls=new string[0];
-        since=DateTime.UtcNow;latest="";stage="directory";host=Canon(new Uri(directory).Host);
-        Status("Reading the video directory");
+        string directory=sports==null?dir:sports[0];reason="";
+        active=true;waiting=false;shown=false;frozen=false;number=sports==null?-1:0;urls=sports??new string[0];
+        since=DateTime.UtcNow;latest="";stage=sports==null?"directory":"sports";host=Canon(new Uri(directory).Host);
+        Status(sports==null?"Reading the video directory":"Opening event player");
         try{
             var view=web=new WebView2();
             view.DefaultBackgroundColor=BackColor;view.Dock=DockStyle.Fill;
@@ -212,9 +226,10 @@ partial class Shell : Form {
             c.NavigationCompleted+=(s,e)=>{
                 if(view!=web || !active || navigation!=e.NavigationId)return;
                 #if VERIFY
-                if(directoryCheck || liveCheck)Trace(host+" response "+e.HttpStatusCode+" / "+e.WebErrorStatus);
+                if(directoryCheck || liveCheck || sportsCheck)Trace(host+" response "+e.HttpStatusCode+" / "+e.WebErrorStatus);
                 #endif
                 changing=false;
+                if(stage=="sports" && !frozen && (!e.IsSuccess || e.HttpStatusCode>=400))waiting=true;
                 if(!e.IsSuccess && e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled && !frozen){
                     if(number<0)reason=e.WebErrorStatus==CoreWebView2WebErrorStatus.HostNameNotResolved?"Windows could not resolve fmhy.net. Check whether the site opens in your browser.":"Directory connection failed ("+e.WebErrorStatus+").";
                     waiting=true;
@@ -234,16 +249,19 @@ partial class Shell : Form {
     void Status(string text){
         if(text==latest)return;latest=text;
         Tell(new{kind="progress",message=text,site=host,attempt=number+1,total=urls.Length,
-            player=stage=="player",remaining=SecondsLeft()});
+            player=stage=="player",sports=stage=="sports",remaining=SecondsLeft()});
         #if VERIFY
         Trace(host+" | "+text);
         #endif
     }
     void OpenSite(int index){
         if(!active || web==null || index<0)return;
-        if(index>=urls.Length){Fail(season>0?"No site could confirm and play that episode. Try another episode or use View site during a search.":"No matching film started. Try another search or choose a video file.");return;}
+        if(index>=urls.Length){
+            Fail(stage=="sports"?"No listed player could open. The event is still in the schedule.":season>0?"No site could confirm and play that episode. Try another episode or use View site during a search.":"No matching film started. Try another search or choose a video file.");
+            return;
+        }
         generation++;
-        number=index;stage="find";host=Canon(new Uri(urls[index]).Host);
+        number=index;if(stage!="sports")stage="find";host=Canon(new Uri(urls[index]).Host);
         matchedYear=String.IsNullOrEmpty(year);
         web.CoreWebView2.IsMuted=true;
         #if VERIFY
@@ -251,10 +269,10 @@ partial class Shell : Form {
         #endif
         topEdge.Stop();clock.Start();waiting=false;frozen=false;shown=false;latest="";navCount=0;bar.Visible=false;web.SendToBack();
         home.BringToFront();home.Focus();Toggle(false);
-        since=DateTime.UtcNow;Status("Looking for "+film);changing=true;
+        since=DateTime.UtcNow;Status(stage=="sports"?"Opening event player":"Looking for "+film);changing=true;
         web.CoreWebView2.Navigate(urls[index]+(fixtureMode && urls[index].EndsWith("/")?"index.html":""));
     }
-    void Next(){if(active && number>=0)OpenSite(number+1);}
+    void Next(){if(active && number>=0 && !(stage=="sports" && shown && number+1>=urls.Length))OpenSite(number+1);}
     int SecondsLeft(){
         int limit=number<0 ? 15 : fixtureMode ? 6 : stage=="player" ? 42 : 16;
         return Math.Max(0,limit-(int)(DateTime.UtcNow-since).TotalSeconds);
@@ -299,6 +317,8 @@ partial class Shell : Form {
         try{
             var c=web.CoreWebView2;
             if(!WebURL(c.Source) || Canon(new Uri(c.Source).Host)!=host)return;
+            // Event pages have their own controls. Never inject the film search script here.
+            if(stage=="sports"){ShowWeb("Event player   ·   Esc returns to sports",true);return;}
             string req=json.Serialize(new{title=film,year=year,season=season,episode=episode,episodeTitle=episodeTitle,stage=stage,elapsed=elapsed,fixture=fixtureMode,matchedYear=matchedYear});
             var task=c.ExecuteScriptAsync("(function(req){"+js+"\nreturn navigate(req);})("+req+")");
             if(await Task.WhenAny(task,Task.Delay(2400))!=task || !active || g!=generation)return;
@@ -341,6 +361,7 @@ partial class Shell : Form {
         if(!active||web==null||number<0)return;
         frozen=true;clock.Stop();shown=true;topEdge.Start();
         web.CoreWebView2.IsMuted=testing;
+        skip.Visible=stage!="sports" || number+1<urls.Length;
         Toggle(true);
         web.BringToFront();notice.Text=host+"     /     "+note;bar.Visible=showbar;bar.BringToFront();web.Focus();
         #if VERIFY
@@ -366,7 +387,7 @@ partial class Shell : Form {
         home.BringToFront();home.Focus();Tell(new{kind="closed"});
     }
     void Fail(string message){
-        if(!active)return;EndSession();Tell(new{kind="error",message=message,diagnostic=checkOnly});
+        if(!active)return;EndSession();Tell(new{kind="error",message=message,diagnostic=checkOnly,sports=stage=="sports"});
         #if VERIFY
         Trace(message);
         #endif
