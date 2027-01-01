@@ -13,13 +13,23 @@ On first launch Nocturne loads up to three pages of popular movies and three pag
 
 ![Nocturne featured film and local library in the original Windows build](docs/home.png)
 
+## Recommendations, trailers and reviews
+
+Open a title and browse **More like this** below the playback buttons. Choose **Movies** or **TV Shows** to switch between formats. Use the arrows or scroll sideways, then select another title. **Back** or Backspace restores the previous title, carousel position and episode selection. **×** closes the detail window.
+
+For same-format suggestions, Nocturne reads the recommendation cards on [TMDB](https://www.themoviedb.org/) using the title’s TMDB ID. No API key is needed. Opening details can send title IDs and image requests to TMDB, which can see your IP address. For cross-format suggestions or a missing feed, the app ranks titles already in the catalogue by shared genres, title and synopsis words, release year and rating. There may be fewer matches if the catalogue is still loading.
+
+Select **Surprise me** on Home for a movie or series, or open Movies or TV Shows and choose a genre first. **Another** picks a different title when possible. Switch between Movies and TV Shows in the recommendation window. Picks come from saved titles in the catalogue and additional popular or IMDb-rated pages from Cinemeta. The app stores up to 60 recent pick IDs locally to reduce repeats. Only **Play** starts a search for a playable source.
+
+**Trailer** prioritises entries labelled official and offers a YouTube search and the IMDb video gallery. **Reviews** shows attributed TMDB excerpts and links to IMDb and TMDB review pages. Nocturne requests these extras on demand using title IDs. Each service can see your IP address. Trailer availability, reviews and page layouts can change. **Back** returns from a site to the same title.
+
 ## Live sports
 
 Choose **Sports** to browse events in progress and the next 24 hours in your local time. Filter by sport, choose **Live now**, **Next 2 hours** or **Later**, or type a team or league. Select a card to see the start time, venue and live score when supplied. Missing crests fall back to team initials.
 
 The guide combines [SportsBite](https://sportsbite.org/api) and [StreamFree](https://strmfree.pk/api) from [FMHY’s Live Sports section](https://fmhy.net/video#live-sports) with [ESPN scoreboards](https://www.espn.com/). It checks active feeds every two minutes while the guide is open. Inactive feeds can take up to 15 minutes to refresh. Use the circular arrow to check all feeds immediately. After five minutes without a fresh live update, an event loses its live badge. Cached results expire after 30 minutes.
 
-A broadcast icon means a provider lists an event player. Choose the provider in the details to open its controls in the separate InPrivate view. **Esc** returns to the guide. Coverage varies by sport, feed and region. The schedule includes events without a player, and a listed player can still be offline.
+A broadcast icon means a provider lists an event player. Choose the provider in the details to open its controls in the separate InPrivate view. Choose **Back** to return to the guide. Coverage varies by sport, feed and region. The schedule includes events without a player, and a listed player can still be offline.
 
 ## Run on Windows
 
@@ -27,7 +37,7 @@ A broadcast icon means a provider lists an event player. Choose the provider in 
 2. Build from source using the instructions below, or extract the entire portable build. Keep the app folder and three WebView2 DLLs beside `Nocturne.exe`.
 3. Launch `Nocturne.exe`. Select **Umbra** to check local playback. For web playback, search by title, optionally adding a year in parentheses, then select **Play**. The first browser playback displays a privacy notice.
 
-Use arrow keys to move, Enter to select, **/** to search and Esc to return home. **View site** gives you manual control during a search. In the browser, F7 tries the next site and F8 toggles the toolbar. See [Start-Here.txt](Start-Here.txt) for local video controls.
+Use arrow keys to move, Enter to select and **/** to search. **Esc** exits fullscreen and reveals the controls while playback continues. Choose **Fullscreen** to expand the same player again or **Back** to leave it. **View site** gives you manual control during a search. In the browser, F7 tries the next site and F8 toggles the toolbar. See [Start-Here.txt](Start-Here.txt) for local video controls.
 
 ## How playback works
 
@@ -59,6 +69,10 @@ $env:WEBVIEW2_SDK = 'C:\SDK\Microsoft.Web.WebView2.1.0.2365.46'
 The build uses the .NET Framework compiler. The Windows executable is unsigned. Fire TV would need a separate native host and device testing.
 
 ## Verify
+
+Run `node tests/related.cjs` to test match ranking, ID resolution and thumbnail validation. The Windows test build accepts `--related-check` for live checks of related movies and shows, nested navigation, the compact layout and episode restoration.
+
+Use `--discovery-check` with the test executable to exercise recommendation controls, reviews, trailer links and the return to title details. This check visits external services and keeps the player muted.
 
 Node.js 18 or newer runs the model tests with no package installation. The Windows verification build uses its own profile and local test sites by default. Tests cover title and year matching, decoys, unavailable sites, stalled players, cross-origin video progress, fullscreen, watchlists and returning home.
 

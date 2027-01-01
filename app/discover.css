@@ -1,0 +1,111 @@
+/* Discovery controls share the player's warm focus colour. */
+#copy .actions{gap:.65em}
+#copy .actions button:not(.small),.detailCopy .actions button{min-width:0;padding:0 1.1em;font-size:1em}
+#copy .actions #watch{min-width:7em}
+#screen .surprise{color:#ffcf95;border-color:#ffc47c70;background:#352617bf}
+#screen .surprise:hover,#another:hover{color:#1b1005;background:var(--gold)}
+#filters{align-items:center}
+#filters .surprise{height:2.7em;font-size:.94em;padding:0 1em;min-width:0;white-space:nowrap}
+#localExpand{position:absolute;right:2%;top:2.5%;transition:opacity .2s}
+.quiet #localExpand{opacity:0}
+#cinema button:focus-visible{opacity:1}
+#pickControls,#pickTypes,#extraLinks,.review h3{display:flex;align-items:center}
+#pickControls{position:absolute;top:1em;left:1em;gap:.7em}
+#pickTypes,#another{background:#080d12d9;backdrop-filter:blur(12px);border:1px solid #ffffff38;border-radius:2em;padding:.24em}
+#pickTypes button,#another{font-size:.9em;height:2.4em;padding:0 1em;border-radius:2em}
+#pickTypes button[aria-pressed=true]{background:var(--gold);color:#211408}
+#another{height:3em;color:#ffcf95}
+#pickNote:not(:empty){color:var(--gold);font-size:.9em;margin-bottom:.4em}
+.detailCopy .actions{gap:.6em}
+#details{width:min(720px,85vw,118vh)}
+#details #detailArt{background-color:#202831}
+#synopsis{max-height:19vh;overflow:auto;scrollbar-width:thin}
+#extras{width:min(39em,86vw);max-height:90vh;padding:1.85em 2em;background:#13191e}
+#extras[open]{display:flex;flex-direction:column}
+#extraLabel{margin:.6em 3em .55em 0}
+#closeExtras{position:absolute;right:1em;top:1em}
+#extraTitle{font:normal 1.86em/1.15 Georgia,serif;color:#fff3dc;overflow-wrap:anywhere;margin:.45em 0 .8em}
+#extraBody{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;max-height:49vh;min-height:3em;outline-offset:3px}
+#extraBody:focus-visible{outline:1px solid var(--gold)}
+#extraLinks{flex-wrap:wrap;gap:1.4em;margin-top:1em;padding-top:1.15em;border-top:1px solid #ffffff20}
+.textLink{font-size:.96em;color:var(--gold)}
+.textLink:hover{color:white}
+.textLink:after{content:"↗";font-size:1.05em}
+#extraStatus:not(:empty){margin-top:.7em;color:var(--gold)}
+.review{padding:1.15em .65em 1.15em 0;border-top:1px solid #ffffff1c;overflow-wrap:anywhere}
+.review:first-child{border:0;padding-top:.28em}
+.review h3{font-size:1em;justify-content:space-between;gap:1em;margin-bottom:.52em}
+.review h3 span{color:var(--gold);font-weight:600;font-variant-numeric:tabular-nums}
+.review p{user-select:text;color:#d8dce1;font-size:1em}
+.noExtras{margin:.5em 0}
+.clip{display:flex;width:100%;padding:1em;justify-content:flex-start;text-align:left;gap:.88em;border-radius:.66em;border:1px solid #ffffff1f;background:#ffffff0b;font-weight:500}
+.clip:focus-visible{outline-offset:-3px}
+.clip+.clip{margin-top:.62em}
+.clip svg{color:var(--gold);width:1.2em}
+.clip:hover{background:#ffffff14}
+@media(max-width:970px){
+ #copy .actions button:not(.small),.detailCopy .actions button{padding:0 .8em;font-size:.94em}
+ #copy .actions #watch{min-width:5.4em}
+ #filters select{padding-inline:.55em}
+ #filters{gap:.5em}
+ #caption{gap:.6em}
+}
+@media(max-width:810px){
+ .browsing #count{display:none}
+ .browsing #caption{flex-wrap:wrap}
+ #filters select{max-width:20vw}
+ #copy .actions{gap:.5em}
+ #copy .actions button:not(.small){padding:0 .7em;font-size:.91em}
+ #copy .actions button{gap:.38em}
+ #details{width:90vw}
+}
+@media(max-width:685px){
+ #copy .actions :is(#heroTrailer,#heroReviews) svg{display:none}
+ #filters{flex-wrap:wrap}
+ #filters select{max-width:23vw}
+ #pickControls{gap:.4em}
+ #pickTypes button,#another{padding:0 .7em}
+}
+@media(max-height:580px){
+ #details #detailArt{height:24vh}
+ #detailTitle{font-size:1.55em}
+ #details:has(#episodes:not([hidden])) #synopsis{max-height:10vh}
+ #synopsis,#episodeInfo{margin:.6em 0 .75em}
+ .detailCopy{padding-bottom:1em}
+}
+
+/* Keep related titles in the same detail window as the selected episode. */
+#details{max-height:94vh;width:min(760px,87vw,126vh)}
+#details:has(#related:not([hidden])) #detailArt{height:clamp(7em,25vh,20em)}
+#details:has(#related:not([hidden])):has(#episodes:not([hidden])) #detailArt{height:clamp(7em,18vh,16em)}
+#details:has(#related:not([hidden])) .detailCopy{padding-bottom:1.15em}
+#details:has(#related:not([hidden])) #synopsis{margin:.65em 0 .95em;max-height:14vh}
+#details:has(#related:not([hidden])) #episodeInfo{margin:.6em 0 .9em;max-height:8vh}
+#relatedBack{position:absolute;left:1em;top:1em;font-size:.92em;min-width:0;height:2.75em;padding:0 1.1em;border-radius:2em;background:#090c10db}
+#relatedBack:hover{color:var(--gold)}
+#related{margin-top:1.3em;border-top:1px solid #ffffff1f;padding-top:1em}
+#related .railHead{gap:.55em;margin-bottom:.7em}
+#relatedHeading{font-weight:600;font-size:1.21em;margin-right:auto;letter-spacing:-.015em}
+#relatedTypes{display:flex;padding:.17em;border-radius:2em;background:#090d11;gap:.12em;margin-right:.42em}
+#relatedTypes button{border-radius:2em;font-size:.84em;padding:.4em .94em;color:#c7ccd2}
+#relatedTypes button:hover{color:white}
+#relatedTypes [aria-pressed=true]{background:#3b3025;color:var(--gold)}
+#relatedNote{color:#c6cbd1;font-size:.9em;margin:0 0 .6em}
+#relatedNote:empty,#relatedCards:empty{display:none}
+#relatedCards{--gap:.85em;--columns:3;margin-bottom:0;padding-bottom:.2em;overscroll-behavior-x:contain}
+#relatedCards .tile{scroll-margin-top:1em}
+#relatedCards .picture{aspect-ratio:1.92}
+#relatedCards .tile[aria-busy=true] .picture{opacity:.55}
+#relatedCards .tile[aria-busy=true]:before{content:"Opening…";position:absolute;top:25%;align-self:center;z-index:1;color:white;text-shadow:0 1px 5px black}
+#relatedCards .tile strong{font-size:.95em;margin-top:.42em}
+#relatedCards .tile small{font-size:.83em}
+#details:has(#episodes:not([hidden])) #related{margin-top:1em;padding-top:.72em}
+#details:has(#episodes:not([hidden])) #relatedCards .picture{aspect-ratio:2.14}
+@media(max-height:580px),(max-width:740px){
+ #details{width:90vw}
+ #related{margin-top:.9em;padding-top:.72em}
+ #relatedHeading{font-size:1.1em}
+ #relatedTypes button{padding:.36em .62em}
+ #related .railHead{gap:.4em}
+ #relatedCards{--gap:.65em}
+}

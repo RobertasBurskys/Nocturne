@@ -12,11 +12,12 @@ using Microsoft.Web.WebView2.WinForms;
 using System.Reflection;
 [assembly:AssemblyTitle("Nocturne")]
 [assembly:AssemblyDescription("Nocturne cinema for Windows")]
-[assembly:AssemblyVersion("0.4.0.0")]
+[assembly:AssemblyVersion("0.5.0.0")]
 
 partial class Shell : Form {
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [STAThread] static void Main() {
+        System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
         SetProcessDPIAware();
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
@@ -27,7 +28,7 @@ partial class Shell : Form {
     readonly WebView2 home = new WebView2();
     readonly Panel bar=new Panel();
     readonly Label notice=new Label();
-    readonly Button skip;
+    readonly Button skip,fullscreen;
     readonly Timer clock=new Timer(){Interval=500};
     WebView2 web;
     readonly List<CoreWebView2Frame> frames=new List<CoreWebView2Frame>();
@@ -67,10 +68,18 @@ partial class Shell : Form {
         var left=Btn("‹  Back",95,DockStyle.Left, delegate{ EndSession(); });
         skip=Btn("Next site  ›",114,DockStyle.Right, delegate{Next();});
         var collapse=Btn("Hide   F8",108,DockStyle.Right, delegate{bar.Visible=false; if(web!=null)web.Focus();});
-        var reload=Btn("Retry",85,DockStyle.Right, delegate{if(web!=null && number>=0) OpenSite(number);});
+        var reload=Btn("Retry",85,DockStyle.Right, delegate{
+            if(stage=="extra" && web!=null)web.CoreWebView2.Reload();
+            else if(web!=null && number>=0) OpenSite(number);
+        });
+        fullscreen=Btn("Fullscreen",115,DockStyle.Right,delegate{
+            if(!shown || web==null)return;
+            if(full)LeavePlayerFullscreen();
+            else{Toggle(true);bar.Visible=false;if(!testing)web.Focus();}
+        });
         notice.Font=new Font("Segoe UI",10);notice.Dock=DockStyle.Fill;notice.TextAlign=ContentAlignment.MiddleLeft;
         notice.Padding=new Padding(12,0,0,0);notice.AutoEllipsis=true;
-        bar.Controls.AddRange(new Control[]{notice,left,skip,collapse,reload}); Controls.Add(bar);bar.BringToFront();
+        bar.Controls.AddRange(new Control[]{notice,left,skip,collapse,fullscreen,reload}); Controls.Add(bar);bar.BringToFront();
         Shown+=async(s,e)=>{
             try{await Init();}catch(Exception ex){Error("Could not start Nocturne. Check that Microsoft Edge WebView2 Runtime is installed.\r\n"+ex.Message);}
         };
@@ -110,6 +119,14 @@ partial class Shell : Form {
                     case "files": BeginInvoke(new Action(()=>Files(a.mode)));break;
                     case "expand": if(!active) Toggle(true);break;
                     case "shrink": if(!active) Toggle(false);break;
+                    case "supplement": if(!active)LoadSupplement(a);break;
+                    case "preview":
+                        if(!active){
+                            var link=PreviewLink(a);
+                            if(link!=null){checkOnly=false;StartSession(new[]{link},"extra");}
+                            else Tell(new{kind="previewClosed",message="This link is unavailable."});
+                        }
+                        break;
                     case "open":
                         if(!active && !String.IsNullOrWhiteSpace(a.title) && a.title.Length<=100){
                             checkOnly=false;film=a.title.Trim();year=a.year??"";
@@ -128,17 +145,19 @@ partial class Shell : Form {
                         break;
                     case "close": EndSession();break;
                     case "skip": if(active && number>=0) Next();break;
-                    case "view": if(active && number>=0) ShowWeb("Manual control   ·   Esc returns home",true); break;
+                    case "view": if(active && number>=0) ShowWeb("Manual control",true); break;
                 }
             }catch(Exception ex){Tell(new{kind="error",message=ex.Message});}
         };
         #if VERIFY
-        if(!catalogueCheck && !episodeCheck)await c.AddScriptToExecuteOnDocumentCreatedAsync("window.nocturneTest='offline'");
+        if(!catalogueCheck && !episodeCheck && !discoveryCheck && !relatedCheck)await c.AddScriptToExecuteOnDocumentCreatedAsync("window.nocturneTest='offline'");
         c.NavigationCompleted+=(s,e)=>{if(e.IsSuccess)BeginInvoke(new Action(RunTests));};
         #endif
         c.Navigate(localUrl);
     }
     class Command{
+        public string imdb{get;set;} public string tmdb{get;set;} public string videoId{get;set;}
+        public string media{get;set;} public int request{get;set;}
         public string[] players{get;set;}
         public int season{get;set;} public int episode{get;set;}
         public string episodeTitle{get;set;}
@@ -169,6 +188,7 @@ partial class Shell : Form {
     void Toggle(bool on){
         if(full==on || IsDisposed)return;
         full=on;
+        fullscreen.Text=on?"Windowed":"Fullscreen";
         if(on){
             var bounds=Screen.FromControl(this).Bounds;oldWindow=WindowState;
             restore=oldWindow==FormWindowState.Normal? Bounds : RestoreBounds;
@@ -189,12 +209,12 @@ partial class Shell : Form {
             @"\Ahttps://(?:(?:strmfree\.(?:st|pk)|streamfree\.top)/embed/[a-z0-9_-]+/[a-z0-9_-]+|embed\.sportsbite\.org/schedule-embed/embed/evt-[a-z0-9-]+)\z",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
     }
-    async void StartSession(string[] sports=null){
+    async void StartSession(string[] direct=null,string purpose="sports"){
         int g=++generation;
-        string directory=sports==null?dir:sports[0];reason="";
-        active=true;waiting=false;shown=false;frozen=false;number=sports==null?-1:0;urls=sports??new string[0];
-        since=DateTime.UtcNow;latest="";stage=sports==null?"directory":"sports";host=Canon(new Uri(directory).Host);
-        Status(sports==null?"Reading the video directory":"Opening event player");
+        string directory=direct==null?dir:direct[0];reason="";
+        active=true;waiting=false;shown=false;frozen=false;number=direct==null?-1:0;urls=direct??new string[0];
+        since=DateTime.UtcNow;latest="";stage=direct==null?"directory":purpose;host=Canon(new Uri(directory).Host);
+        if(stage!="extra")Status(direct==null?"Reading the video directory":"Opening event player");
         try{
             var view=web=new WebView2();
             view.DefaultBackgroundColor=BackColor;view.Dock=DockStyle.Fill;
@@ -220,7 +240,11 @@ partial class Shell : Form {
             #endif
             ulong navigation=0;
             c.NavigationStarting+=(s,e)=>{
-                if(view!=web || !active || !WebURL(e.Uri) || Canon(new Uri(e.Uri).Host)!=host){e.Cancel=true;return;}
+                if(view!=web || !active || !WebURL(e.Uri)){e.Cancel=true;return;}
+                var destination=Canon(new Uri(e.Uri).Host);
+                if(destination!=host && !(stage=="extra" && host=="youtube.com" && destination=="consent.youtube.com")){
+                    e.Cancel=true;return;
+                }
                 navigation=e.NavigationId;changing=true;navCount++;
             };
             c.NavigationCompleted+=(s,e)=>{
@@ -237,13 +261,23 @@ partial class Shell : Form {
             };
             c.ProcessFailed+=(s,e)=>{if(view==web && e.ProcessFailedKind==CoreWebView2ProcessFailedKind.RenderProcessExited) BeginInvoke(new Action(()=>Fail("The site's player stopped responding.")));};
             view.KeyDown+=(s,e)=>{
-                if(e.KeyCode==Keys.Escape || e.KeyCode==Keys.BrowserBack || (e.Alt && e.KeyCode==Keys.Left)){
+                if(e.KeyCode==Keys.Escape){
+                    e.Handled=true;
+                    BeginInvoke(new Action(()=>{if(view==web)LeavePlayerFullscreen();}));
+                }else if(e.KeyCode==Keys.BrowserBack || (e.Alt && e.KeyCode==Keys.Left)){
                     e.Handled=true;BeginInvoke(new Action(EndSession));
                 }else if(e.KeyCode==Keys.F8){
                     e.Handled=true;bar.Visible=!bar.Visible;bar.BringToFront();
                 }else if(e.KeyCode==Keys.F7){e.Handled=true;BeginInvoke(new Action(Next));}
             };
-            since=DateTime.UtcNow;navCount=0;changing=true;c.Navigate(directory);clock.Start();
+            since=DateTime.UtcNow;navCount=0;changing=true;c.Navigate(directory);
+            if(stage=="extra"){
+                ShowWeb("Back to title",true);
+                c.ContainsFullScreenElementChanged+=(s,e)=>{
+                    if(view!=web || !shown)return;
+                    Toggle(c.ContainsFullScreenElement);bar.Visible=!full;
+                };
+            }else clock.Start();
         }catch(Exception ex){if(active && g==generation)Fail("The private browser could not open. "+ex.Message);}
     }
     void Status(string text){
@@ -268,11 +302,11 @@ partial class Shell : Form {
         playingFrame=null;
         #endif
         topEdge.Stop();clock.Start();waiting=false;frozen=false;shown=false;latest="";navCount=0;bar.Visible=false;web.SendToBack();
-        home.BringToFront();home.Focus();Toggle(false);
+        home.BringToFront();if(!testing)home.Focus();Toggle(false);
         since=DateTime.UtcNow;Status(stage=="sports"?"Opening event player":"Looking for "+film);changing=true;
         web.CoreWebView2.Navigate(urls[index]+(fixtureMode && urls[index].EndsWith("/")?"index.html":""));
     }
-    void Next(){if(active && number>=0 && !(stage=="sports" && shown && number+1>=urls.Length))OpenSite(number+1);}
+    void Next(){if(active && stage!="extra" && number>=0 && !(stage=="sports" && shown && number+1>=urls.Length))OpenSite(number+1);}
     int SecondsLeft(){
         int limit=number<0 ? 15 : fixtureMode ? 6 : stage=="player" ? 42 : 16;
         return Math.Max(0,limit-(int)(DateTime.UtcNow-since).TotalSeconds);
@@ -318,7 +352,7 @@ partial class Shell : Form {
             var c=web.CoreWebView2;
             if(!WebURL(c.Source) || Canon(new Uri(c.Source).Host)!=host)return;
             // Event pages have their own controls. Never inject the film search script here.
-            if(stage=="sports"){ShowWeb("Event player   ·   Esc returns to sports",true);return;}
+            if(stage=="sports"){ShowWeb("Event player",true);return;}
             string req=json.Serialize(new{title=film,year=year,season=season,episode=episode,episodeTitle=episodeTitle,stage=stage,elapsed=elapsed,fixture=fixtureMode,matchedYear=matchedYear});
             var task=c.ExecuteScriptAsync("(function(req){"+js+"\nreturn navigate(req);})("+req+")");
             if(await Task.WhenAny(task,Task.Delay(2400))!=task || !active || g!=generation)return;
@@ -350,7 +384,7 @@ partial class Shell : Form {
             }
             switch(a.status){
                 case "missing":Next();break;
-                case "playing":if(matchedYear)ShowWeb("Playing   ·   Esc returns home",false);break;
+                case "playing":if(matchedYear)ShowWeb("Playing",false);break;
                 case "manual":Status("Waiting for playback · Select View site to take over");break;
                 default: if(!String.IsNullOrEmpty(a.status))Status(a.status);break;
             }
@@ -361,9 +395,9 @@ partial class Shell : Form {
         if(!active||web==null||number<0)return;
         frozen=true;clock.Stop();shown=true;topEdge.Start();
         web.CoreWebView2.IsMuted=testing;
-        skip.Visible=stage!="sports" || number+1<urls.Length;
-        Toggle(true);
-        web.BringToFront();notice.Text=host+"     /     "+note;bar.Visible=showbar;bar.BringToFront();web.Focus();
+        skip.Visible=stage!="extra" && (stage!="sports" || number+1<urls.Length);
+        Toggle(stage!="extra");
+        web.BringToFront();notice.Text=host+"     /     "+note+"   ·   Esc shows controls";bar.Visible=showbar;bar.BringToFront();if(!testing)web.Focus();
         #if VERIFY
         Trace("Display "+note);
         #endif
@@ -371,8 +405,20 @@ partial class Shell : Form {
     protected override void OnMouseMove(MouseEventArgs e){
         base.OnMouseMove(e); if(shown && e.Y<6){bar.Visible=true;bar.BringToFront();}
     }
+    async void LeavePlayerFullscreen(){
+        if(!shown || web==null)return;
+        Toggle(false);
+        bar.Visible=true;bar.BringToFront();
+        // The site may also have made a video or iframe fullscreen inside WebView2.
+        var c=web.CoreWebView2;
+        if(c.ContainsFullScreenElement){
+            try{await c.ExecuteScriptAsync("if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})");}
+            catch(InvalidOperationException){ /* The player closed during the request. */ }
+        }
+    }
     protected override bool ProcessCmdKey(ref Message msg,Keys key){
-        if(shown && (key==Keys.Escape || key==Keys.BrowserBack)){EndSession();return true;}
+        if(shown && key==Keys.Escape){LeavePlayerFullscreen();return true;}
+        if(shown && key==Keys.BrowserBack){EndSession();return true;}
         if(shown && key==Keys.F8){bar.Visible=!bar.Visible;bar.BringToFront();return true;}
         return base.ProcessCmdKey(ref msg,key);
     }
@@ -384,10 +430,12 @@ partial class Shell : Form {
         playingFrame=null;
         #endif
         if(old!=null){Controls.Remove(old);old.Dispose();}
-        home.BringToFront();home.Focus();Tell(new{kind="closed"});
+        home.BringToFront();if(!testing)home.Focus();Tell(new{kind=stage=="extra"?"previewClosed":"closed"});
     }
     void Fail(string message){
-        if(!active)return;EndSession();Tell(new{kind="error",message=message,diagnostic=checkOnly,sports=stage=="sports"});
+        if(!active)return;EndSession();
+        if(stage=="extra")Tell(new{kind="previewClosed",message=message});
+        else Tell(new{kind="error",message=message,diagnostic=checkOnly,sports=stage=="sports"});
         #if VERIFY
         Trace(message);
         #endif

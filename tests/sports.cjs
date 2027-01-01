@@ -59,6 +59,10 @@ async function run(){
  ]}]}]},'Ice hockey');
  assert.equal(s.visible(h,now).length,1);
  assert.equal(s.visible(h,now)[0].league,'NHL');
+ const tennis=s.header({sports:[{leagues:[{events:[11,12].map(competitionId=>({
+   id:'cup',competitionId,date:new Date(start).toISOString(),name:'Tennis Cup',status:'in'
+ }))}]}]},'Tennis');
+ assert.notEqual(tennis[0].id,tennis[1].id,'Matches in a single tournament keep separate cards across refreshes');
  assert.equal(s.easternDay(now),'20261231');
  assert.equal(s.easternDay(Date.parse('2026-07-01T04:10Z')),'20260701');
  let down=false,calls=0;

@@ -65,6 +65,26 @@ async function run(){
   assert.equal(make('series').all()[0].type,'series');
   const series=await shows.details('tt2000004');
   assert.deepEqual(series.episodes.map(e=>e.title),['First','Second']);
+  const pool=[movie(1),movie(2),movie(3)];
+  assert.equal(Catalogue.pick(pool,[pool[0].id],[pool[1].id]),pool[2]);
+  assert.equal(Catalogue.pick([]),null);
+  assert.notEqual(Catalogue.pick(pool,pool.map(m=>m.id)),pool[0]);
+  const special={...movie(55),moviedb_id:603,trailers:[{type:'Trailer',source:'ABC-123_xyz'},
+      {type:'Trailer',source:'bad?id'},{type:'Clip',source:'ZZZ-123_xyz'}]};
+  const sampler=Catalogue.create(null,async path=>{
+    if(path.startsWith('meta/'))return {meta:special};
+    assert.match(path,/^catalog\/movie\/(?:imdbRating|top)\/genre=Drama/);
+    return {metas:[special,movie(20,'series'),{...movie(23),year:'2999'}, {...movie(60),adult:true}]};
+  });
+  const surprise=await sampler.surprise('Drama');
+  assert.equal(surprise.id,special.id);
+  assert.equal(sampler.feed('Drama'),undefined,'Surprises must leave the weekly lists alone');
+  assert.deepEqual(await sampler.links(special.id),{tmdb:'603',clips:['ABC-123_xyz']});
+  assert.equal(await sampler.links('tt2000011'),null);
+  assert.equal(await sampler.links('../another'),null);
+  offline=true;
+  assert.equal((await reopened.surprise('Horror')).type,'movie','Use a saved genre while offline');
+  offline=false;
   const inspect=vm.runInNewContext('('+fs.readFileSync(require.resolve('../app/player.js'),'utf8')+')',
     {document:{title:'Test S02:E04',body:{innerText:''}}});
   assert.equal(inspect({season:2,episode:3},{}).status,'missing','Wrong episode must not play');

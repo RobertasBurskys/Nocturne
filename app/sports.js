@@ -243,7 +243,8 @@ const SportsView=(()=>{
    for(const id of ['home','movies','shows','list'])$(id).classList.remove('active');
    if(!rows.length){
      const cache=read(cacheName,null);
-     if(cache && Array.isArray(cache.events) && Date.now()-cache.at<30*minute){
+     if(cache && Array.isArray(cache.events) && Date.now()-cache.at<30*minute &&
+        new Set(cache.events.map(e=>e.id)).size===cache.events.length){
        rows=cache.events;lastSuccess=lastAttempt=cache.at;
      }
    }

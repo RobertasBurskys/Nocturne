@@ -108,7 +108,7 @@ function seasonChanged(){
 }
 $('season').onchange=seasonChanged;
 $('episode').onchange=episodeChanged;
-function episodePicker(item){
+function episodePicker(item,restoreEpisode){
  const series=isSeries(item);
  $('episodes').hidden=!series;
  $('detailPlay').disabled=series;
@@ -121,7 +121,7 @@ function episodePicker(item){
    return;
  }
  $('season').replaceChildren(...seasons.map(s=>new Option('Season '+s,s)));
- const last=read('episode.'+item.id,null);
+ const last=restoreEpisode||read('episode.'+item.id,null);
  if(seasons.includes(last?.season))$('season').value=last.season;
  seasonChanged();
  if(chosenEpisode() && item.episodes.some(e=>e.season===last?.season && e.number===last?.number)){
@@ -136,19 +136,26 @@ function detailCopy(item){
  $('detailSave').innerHTML=icon(saved?'tick':'plus')+(saved?'On my list':'My list');
  $('detailSave').setAttribute('aria-pressed',String(saved));
 }
-async function showDetails(item,button){
+async function showDetails(item,button,picking=false,focus=null,visit=null){
  clearTimeout(previewTimer);
  returnTile=button;detailItem=item;
- $('detailArt').style.backgroundImage='url("'+Catalogue.artwork(item.id,'background','medium')+'"),url("'+Catalogue.artwork(item.id,'background')+'")';
- detailCopy(item);episodePicker(item);details.showModal();details.scrollTop=0;
- (isSeries(item)?$('dismiss'):$('detailPlay')).focus({preventScroll:true});
+ $('pickControls').hidden=!picking;
+ if(!picking)$('pickNote').textContent='';
+ $('pickMovie').setAttribute('aria-pressed',String(!isSeries(item)));
+ $('pickSeries').setAttribute('aria-pressed',String(isSeries(item)));
+ const artId=item.id==='1408'?'tt0450385':item.id;
+ $('detailArt').style.backgroundImage='url("'+Catalogue.artwork(artId,'background','medium')+'"),url("'+Catalogue.artwork(artId,'background')+'")';
+ detailCopy(item);episodePicker(item,visit?.episode);if(!details.open)details.showModal();details.scrollTop=0;
+ const page=Related.start(item,visit);
+ (focus || (isSeries(item)?$('dismiss'):$('detailPlay'))).focus({preventScroll:true});
  if(!item.desc || (isSeries(item) && !item.episodes)){
    await hydrate(item);
-   if(!details.open || detailItem!==item)return;
-   detailCopy(item);episodePicker(item);
+   if(!Related.current(page))return;
+   detailCopy(item);episodePicker(item,visit?.episode);
    if(isSeries(item) && !item.episodes)$('episodeInfo').textContent='Episodes couldn’t load. Reopen this show to try again.';
    if(!item.desc)$('synopsis').textContent='A synopsis isn’t available for this film.';
  }
+ Related.populate(page);
 }
 $('detailSave').onclick=()=>{toggleSaved(detailItem);detailCopy(detailItem)};
 $('detailPlay').onclick=()=>{
@@ -166,8 +173,10 @@ details.onclick=e=>{
  if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom)details.close();
 };
 details.onclose=()=>{
+ if(details.open)return;
+ Related.clear();
  detailItem=null;
- if(!external && !$('modal').open && !details.open)restoreFocus();
+ if(!external && !$('modal').open && !current)restoreFocus();
 };
 
 function tile(item,wide=false){
@@ -202,7 +211,7 @@ function tile(item,wide=false){
 }
 function libraryCard(item){
  const b=document.createElement('button');
- b.className='card';b.title='Play '+item.title;b.dataset.id=item.id;
+ b.className='card';b.title=item.id==='1408'?'1408 details':'Play '+item.title;b.dataset.id=item.id;
  b.innerHTML='<span class="poster"></span><span class="badge"></span><strong></strong><small></small>';
  const pic=b.querySelector('.poster');
  if(item.art){
@@ -214,7 +223,7 @@ function libraryCard(item){
  b.querySelector('small').textContent=[item.year,item.genre,item.time].filter(Boolean).join('  ·  ');
  const ratio=read('ratio.'+item.id,0);
  if(ratio>0){const r=document.createElement('span');r.className='track';r.style.width=(ratio*100)+'%';b.append(r)}
- b.onfocus=()=>hero(item);b.onclick=()=>{returnTile=b;hero(item);play()};
+ b.onfocus=()=>hero(item);b.onclick=()=>{returnTile=b;hero(item);if(item.id==='1408')showDetails(item,b);else play()};
  return b;
 }
 

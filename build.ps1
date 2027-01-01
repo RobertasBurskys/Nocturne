@@ -26,5 +26,5 @@ if($TestBuild) {
     $opt+= '/define:VERIFY'
 }
 if (Test-Path "nocturne.ico") { $opt+='/win32icon:nocturne.ico' }
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /utf8output /codepage:65001 /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:"$bin\Microsoft.Web.WebView2.Core.dll" /r:"$bin\Microsoft.Web.WebView2.WinForms.dll" /out:"$bin\Nocturne.exe" @opt Shell.cs Verify.cs
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /utf8output /codepage:65001 /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Net.Http.dll /r:"$bin\Microsoft.Web.WebView2.Core.dll" /r:"$bin\Microsoft.Web.WebView2.WinForms.dll" /out:"$bin\Nocturne.exe" @opt Shell.cs Extras.cs Verify.cs
 if ($LASTEXITCODE) { throw 'Failed to compile' }

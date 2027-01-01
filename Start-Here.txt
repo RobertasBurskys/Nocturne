@@ -1,4 +1,4 @@
-NOCTURNE    /    WINDOWS x64    /    0.4
+NOCTURNE    /    WINDOWS x64    /    0.5
 
 Extract the complete folder, then launch Nocturne.exe. Keep the app folder and all three Microsoft libraries beside the executable. Windows 10 or 11 x64, .NET Framework 4.8 and the Microsoft Edge WebView2 Runtime are required. This build is unsigned.
 
@@ -9,21 +9,28 @@ Choose Movies or TV Shows to browse posters and filter by genre. Select a title 
 
 Search text goes to Cinemeta after you pause typing so you can find titles beyond the weekly list. Artwork loads from MetaHub. Both services can see your IP address. Some titles lack information or artwork. A listing cannot guarantee playback.
 
+DISCOVERY
+Choose Surprise me on Home, Movies or TV Shows. Pick Movies or TV Shows to switch, or Another to shuffle again. A genre chosen on a shelf also applies to its picks. Save favourites with My list. Nocturne looks for a stream when you select Play.
+
+Trailer shows video choices and links to YouTube search and IMDb videos. Reviews shows viewer excerpts from TMDB when available and links to the full review pages. These services receive requests when you use these features. Choose Back to return from a website.
+
+Open a title and scroll to More like this. Switch between Movies and TV Shows and select a card to explore it. Back or Backspace returns to the previous title and episode. The X closes the full details window. Nocturne uses TMDB recommendations and matches from the saved catalogue.
+
 LIVE SPORTS
 Open Sports to see live events and the next 24 hours in your local time. Select Live now, Next 2 hours or Later, choose a sport, or type a team or league in the search box. The guide checks active schedules every two minutes while open. The circular arrow refreshes all schedules.
 
-Select any card for event details. A broadcast icon means a provider lists a player. Choose a player to open it, then Esc to return to the event list. Coverage varies and some players may be offline. SportsBite, StreamFree and ESPN supply the schedules and images and can see your IP address. Sports searches stay on this PC.
+Select any card for event details. A broadcast icon means a provider lists a player. Choose a player to open it, then select Back to return to the event list. Coverage varies and some players may be offline. SportsBite, StreamFree and ESPN supply the schedules and images and can see your IP address. Sports searches stay on this PC.
 
 MOVIE AND TV PLAYBACK
 Search for 1408 or select its featured Play button. The first browser playback shows a privacy notice. The app reads FMHY's current video directory over the internet, then tries up to five sites in order. A Web badge means the app will search for a film. It does not confirm availability or permission to stream. Only use sources you are authorised to watch. The feature film is not included.
 
-The local model reads button labels and other page information. There are no AI keys, paid inference requests or remote model downloads. Web searches still send your title and IP address to independent sites. Use caution with unfamiliar sites and never enter passwords or payment details in this prototype. Browser automation can pick the wrong control. Leave an unexpected page with Esc.
+The local model reads button labels and other page information. There are no AI keys, paid inference requests or remote model downloads. Web searches still send your title and IP address to independent sites. Use caution with unfamiliar sites and never enter passwords or payment details in this prototype. Browser automation can pick the wrong control. Choose Back to leave an unexpected page.
 
 CONTROLS
 Type a movie or show name or press / to focus search. Add a release year in parentheses if needed.
-Use arrows to move, Enter to select, and Esc to go back.
+Use arrows to move and Enter to select. Esc leaves fullscreen and shows the controls. Choose Fullscreen to expand the same player again or Back to leave playback.
 During the search, View site hands control to you and Next site skips the current site.
-In the browser, F8 or moving to the top edge shows the controls. F7 skips to the next site. Esc returns home.
+In the browser, F8 or moving to the top edge shows the controls. F7 skips to the next site.
 On local files, Space pauses, Left and Right seek 10 seconds, Up and Down change volume and M mutes.
 
 TROUBLESHOOTING

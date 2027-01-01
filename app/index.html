@@ -2,18 +2,21 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' file:; img-src 'self' data: https://images.metahub.space https://a.espncdn.com https://sportsbite.org/img/; connect-src https://v3-cinemeta.strem.io https://cinemeta-catalogs.strem.io https://site.api.espn.com https://sportsbite.org/api/schedule https://strmfree.pk/api/v1/streams; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' file:; img-src 'self' data: https://images.metahub.space https://image.tmdb.org/t/p/ https://a.espncdn.com https://sportsbite.org/img/; connect-src https://v3-cinemeta.strem.io https://cinemeta-catalogs.strem.io https://site.api.espn.com https://sportsbite.org/api/schedule https://strmfree.pk/api/v1/streams; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Nocturne</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="browse.css">
 <link rel="stylesheet" href="sports.css">
+<link rel="stylesheet" href="discover.css">
 <script src="agent-model.js" defer></script>
 <script src="catalogue.js" defer></script>
 <script src="app.js" defer></script>
 <script src="sports-data.js" defer></script>
 <script src="sports.js" defer></script>
 <script src="browse.js" defer></script>
+<script src="discover.js" defer></script>
+<script src="related.js" defer></script>
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -26,6 +29,10 @@
 <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H3l8-8M3 12l8 8"/></symbol>
 <symbol id="chevron" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
 <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 9a8.5 8.5 0 1 0 0 6M20 3v6h-6"/></symbol>
+<symbol id="shuffle" viewBox="0 0 24 24"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3.1-1.2 4.6-3.2M14.3 9C15.7 7 16.7 6 19 6h2m-3-3 3 3-3 3"/></symbol>
+<symbol id="trailer" viewBox="0 0 24 24"><rect x="2" y="4.5" width="20" height="15" rx="3"/><path d="M10 9v6l5-3Z" fill="currentColor" stroke-width="1"/></symbol>
+<symbol id="reviews" viewBox="0 0 24 24"><path d="M6 4h12q3 0 3 3v9q0 2-3 2H9l-5 3v-4q-1 0-1-2V7q0-3 3-3Zm2 5h8m-8 4h5"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
 <symbol id="broadcast" viewBox="0 0 24 24"><path d="M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14M8 8a6 6 0 0 0 0 8M16 8a6 6 0 0 1 0 8"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></symbol>
 <symbol id="folder" viewBox="0 0 24 24"><path d="M2.5 18V6q0-2 2-2H9l3 3h8q1.5 0 1.5 2v9q0 2-2 2h-15q-2 0-2-2z"/></symbol>
 <symbol id="web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/><path d="M3 12h18"/></symbol>
@@ -65,6 +72,9 @@
 <div class="actions">
 <button class="primary" id="watch"><svg><use href="#play"/></svg><span>Play</span></button>
 <button id="save" class="glass"></button>
+<button class="glass" id="heroTrailer"><svg><use href="#trailer"/></svg>Trailer</button>
+<button class="glass" id="heroReviews"><svg><use href="#reviews"/></svg>Reviews</button>
+<button class="glass surprise" id="surprise"><svg><use href="#shuffle"/></svg>Surprise me</button>
 <button id="source" class="glass small" aria-label="Choose playback source" title="Choose playback source"><svg><use href="#web"/></svg></button>
 </div>
 </section>
@@ -77,6 +87,7 @@
   <button id="add"><svg><use href="#plus"/></svg>Add films</button>
   <button id="online" hidden><svg><use href="#search"/></svg>Search Cinemeta</button>
   <div id="filters" hidden>
+   <button class="glass surprise" id="randomPick"><svg><use href="#shuffle"/></svg>Surprise me</button>
    <select id="genre" aria-label="Movie genre"><option value="">All genres</option></select>
    <select id="sort" aria-label="Sort loaded movies"><option value="popular">Popular</option><option value="score">Top rated</option><option value="date">Newest first</option><option value="title">Title A–Z</option></select>
   </div>
@@ -99,8 +110,14 @@
 </dialog>
 <dialog id="details" aria-labelledby="detailTitle">
  <div id="detailArt"></div>
+ <button class="glass" id="relatedBack" hidden><svg><use href="#back"/></svg>Back</button>
+ <div id="pickControls" hidden>
+  <div id="pickTypes"><button id="pickMovie">Movies</button><button id="pickSeries">TV Shows</button></div>
+  <button id="another"><svg><use href="#shuffle"/></svg>Another</button>
+ </div>
  <button class="round" id="dismiss" aria-label="Close details"><svg><use href="#x"/></svg></button>
  <div class="detailCopy">
+  <div id="pickNote" role="status"></div>
   <h2 id="detailTitle"></h2>
   <div id="detailMeta"></div>
   <p id="synopsis"></p>
@@ -111,8 +128,31 @@
   <div class="actions">
     <button class="primary" id="detailPlay"><svg><use href="#play"/></svg>Play</button>
     <button class="glass" id="detailSave"></button>
+    <button class="glass" id="detailTrailer"><svg><use href="#trailer"/></svg>Trailer</button>
+    <button class="glass" id="detailReviews"><svg><use href="#reviews"/></svg>Reviews</button>
   </div>
+  <section id="related" aria-labelledby="relatedHeading" hidden>
+   <div class="railHead">
+    <h3 id="relatedHeading">More like this</h3>
+    <div id="relatedTypes">
+     <button data-type="movie">Movies</button>
+     <button data-type="series">TV Shows</button>
+    </div>
+    <button class="prev" id="relatedPrev" aria-label="Previous recommendations"><svg><use href="#chevron"/></svg></button>
+    <button class="nextRow" id="relatedNext" aria-label="Next recommendations"><svg><use href="#chevron"/></svg></button>
+   </div>
+   <p id="relatedNote" role="status"></p>
+   <div class="rail" id="relatedCards"></div>
+  </section>
  </div>
+</dialog>
+<dialog id="extras" aria-labelledby="extraTitle">
+ <div class="eyebrow" id="extraLabel"></div>
+ <button class="round" id="closeExtras" aria-label="Close"><svg><use href="#x"/></svg></button>
+ <h2 id="extraTitle"></h2>
+ <div id="extraBody" tabindex="0" aria-live="polite"></div>
+ <div id="extraLinks"></div>
+ <p id="extraStatus" role="status"></p>
 </dialog>
 <dialog id="modal"><div class="eyebrow" id="tag"></div><h2 id="heading2"></h2><p id="body"></p><div id="choices"></div><div id="foot"></div></dialog>
 <div id="progress" hidden>
@@ -121,8 +161,8 @@
   <h2 id="loadingFilm"></h2><div class="indicator"></div>
   <h3 id="message" role="status"></h3><div id="address"></div>
   <div class="actions"><button id="cancel" class="glass">Cancel</button><button class="glass" id="manual">View site</button><button class="primary" id="next">Next site</button></div>
-  <p id="searchNote">Esc returns home</p></div>
+  <p id="searchNote">Select Cancel to stop connecting</p></div>
 </div>
-<section id="cinema" hidden><video id="video" controls playsinline preload="metadata"></video><button id="exit" class="glass"><svg><use href="#back"/></svg>Back</button></section>
+<section id="cinema" hidden><video id="video" controls playsinline preload="metadata"></video><button id="exit" class="glass"><svg><use href="#back"/></svg>Back</button><button id="localExpand" class="glass" hidden><svg><use href="#expand"/></svg>Fullscreen</button></section>
 <div id="toast" hidden></div>
 </body></html>

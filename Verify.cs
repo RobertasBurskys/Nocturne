@@ -7,9 +7,15 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 partial class Shell{
+ protected override bool ShowWithoutActivation{get{return true;}}
+ protected override CreateParams CreateParams {
+    get{var p=base.CreateParams;p.ExStyle|=0x08000000;return p;} // WS_EX_NOACTIVATE for hidden tests
+ }
  bool directoryCheck=Environment.GetCommandLineArgs().Contains("--directory-check");
  bool liveCheck=Environment.GetCommandLineArgs().Contains("--live-check");
  bool catalogueCheck=Environment.GetCommandLineArgs().Contains("--catalogue-check");
+ bool discoveryCheck=Environment.GetCommandLineArgs().Contains("--discovery-check");
+ bool relatedCheck=Environment.GetCommandLineArgs().Contains("--related-check");
  bool episodeCheck=Environment.GetCommandLineArgs().Contains("--episode-check");
  bool sportsCheck=Environment.GetCommandLineArgs().Contains("--sports-check");
  void Trace(string s){File.AppendAllText(Path.Combine(root,"report.txt"),DateTime.UtcNow.ToString("T")+" | "+s+"\r\n");}
@@ -29,6 +35,8 @@ partial class Shell{
  async void RunTests(){
    try {
     var c=home.CoreWebView2;
+    if(relatedCheck){await CheckRelated(c);Close();return;}
+    if(discoveryCheck){await CheckDiscovery(c);Close();return;}
     if(sportsCheck){await CheckSports(c);Close();return;}
     if(catalogueCheck || episodeCheck){
         await CheckCatalogue(c);Close();return;
@@ -55,23 +63,36 @@ partial class Shell{
     await Shot("search");
     Check(await c.ExecuteScriptAsync("document.querySelectorAll('.card').length===1 && selected.title==='1408'")=="true","Search");
     await c.ExecuteScriptAsync("$('save').click(); $('list').click()");
-    Check(await c.ExecuteScriptAsync("listMode && list.includes('1408') && view.length===1")=="true","Watchlist");
+    await c.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");
+    Check(await c.ExecuteScriptAsync("listMode && list.includes('1408') && view.length===1")=="true","Esc stays on the watchlist");
     await c.ExecuteScriptAsync("home();q.value='Umbra';q.oninput();$('watch').click();");
     await Task.Delay(1950);
     var diag=await c.ExecuteScriptAsync("({title:selected.title,time:video.currentTime,ready:video.readyState,error:video.error?.message,paused:video.paused})");
     Trace("Local movie "+diag);
     Check(full&&await c.ExecuteScriptAsync("!video.paused && video.currentTime>0 && selected.title==='Umbra'")=="true","Offline movie playing in native fullscreen");
-    await c.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));");
+    await c.ExecuteScriptAsync("window.beforeEsc=video.currentTime;document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");
     await WaitFor(()=>!full);
-    Check(!full,"Return from fullscreen");
+    await c.ExecuteScriptAsync("$('cinema').classList.add('quiet');document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");
+    await Task.Delay(450);
+    Check(!full && await c.ExecuteScriptAsync("current?.id==='umbra' && !$('cinema').hidden && !$('cinema').classList.contains('quiet') && !video.paused && video.currentTime>beforeEsc")=="true","Repeated Esc reveals local controls and playback advances");
+    await c.ExecuteScriptAsync("window.beforeExpand=video.currentTime;$('localExpand').click()");
+    await WaitFor(()=>full);
+    await Task.Delay(400);
+    Check(await c.ExecuteScriptAsync("!video.paused && video.currentTime>beforeExpand && $('localExpand').hidden")=="true","Local fullscreen resumes without restart");
+    await c.ExecuteScriptAsync("$('exit').click()");
+    Check(await c.ExecuteScriptAsync("!current && $('cinema').hidden")=="true","Back exits local playback");
     await c.ExecuteScriptAsync("home();q.value='1408';q.oninput();$('watch').click();");
     Check(await c.ExecuteScriptAsync("$('modal').open")=="true","First-time disclosure");
     await c.ExecuteScriptAsync("$('choices').firstChild.click()");
     await WaitFor(()=>active);
+    await c.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");
+    Check(await c.ExecuteScriptAsync("external && !$('progress').hidden")=="true","Esc keeps the connection open");
     await Shot("loading");
     await WaitFor(()=>shown||!active,37000);
     Check(shown&&number==1&&host=="alpha.test"&&urls.Length==5,"Directory parsing, skip missing, select alpha");
     await Task.Delay(500);await VerifyPlayer("alpha");
+    CheckPlayerEscape();
+    await CheckProgress(false);
     Next();
     await WaitFor(()=>shown||!active,23000);
     Check(shown&&number==2,"Switch to beta");
@@ -80,6 +101,7 @@ partial class Shell{
     await WaitFor(()=>host=="stuck.test" && stage=="player");
     await WaitFor(()=>shown || !active,20000);
     Check(shown && full && !bar.Visible && host=="cinema.test" && playingFrame!=null,"Skip stalled player and open embedded video");
+    CheckPlayerEscape();
     await CheckProgress(false);
     EndSession();await Task.Delay(400);
     Check(!full&&!active&&await c.ExecuteScriptAsync("$('progress').hidden")=="true","Browser stopped and home restored");
@@ -95,6 +117,115 @@ partial class Shell{
    }
    try{if(web!=null) Trace(await web.CoreWebView2.ExecuteScriptAsync("document.title+' '+JSON.stringify(document.documentElement.dataset)+' '+document.body.innerText.slice(0,250)"));}catch{}
    Close();
+ }
+ void CheckPlayerEscape(){
+    var player=web;
+    var msg=new Message();
+    for(int i=0;i<2;i++){
+       bar.Visible=false;
+       Check(ProcessCmdKey(ref msg,Keys.Escape) && shown && active && !full && bar.Visible && web==player,
+             "Esc shows toolbar and keeps the same player open");
+       var count=navCount;
+       fullscreen.PerformClick();
+       Check(full && !bar.Visible && web==player && count==navCount,"Toolbar restores fullscreen without navigation");
+    }
+ }
+ async Task CheckRelated(CoreWebView2 c){
+    await WaitJS(c,"catalogue.feed()?.films.length && shows.feed()?.films.length","Catalogues available");
+    await c.ExecuteScriptAsync("home();q.value='The Matrix (1999)';q.oninput()");
+    await WaitJS(c,"selected.id==='tt0133093'","Find The Matrix");
+    await c.ExecuteScriptAsync("$('cards').querySelector('[data-id=tt0133093]').click()");
+    await WaitJS(c,"$('relatedCards').children.length>=3 && $('relatedCards').firstChild.querySelector('img')?.naturalWidth>0","Related film thumbnails");
+    await Shot("related-film");
+    Trace(await c.ExecuteScriptAsync("[...$('relatedCards').children].slice(0,5).map(b=>b.title)"));
+    Check(await c.ExecuteScriptAsync("!$('relatedTypes').hidden && $('relatedCards').firstChild.querySelector('img').src.startsWith('https://image.tmdb.org/')")=="true","TMDB matches and crossovers available");
+    await c.ExecuteScriptAsync("$('relatedNext').click()");
+    await WaitJS(c,"$('relatedCards').scrollLeft>20","Browse more matches");
+    await c.ExecuteScriptAsync("$('relatedPrev').click()");
+    await WaitJS(c,"$('relatedCards').scrollLeft<3","Return to first group");
+    // The service rotates recommendations. Check the exact card returned for this session.
+    await c.ExecuteScriptAsync("window.movieChoice=$('relatedCards').firstChild.dataset.tmdb;$('relatedCards').firstChild.click()");
+    await WaitJS(c,"movieChoice && detailItem.tmdb===movieChoice && detailItem.id!=='tt0133093' && detailItem.desc && $('relatedCards').childElementCount","Related movie opens with its own suggestions");
+    await Shot("related-nested");
+    await c.ExecuteScriptAsync("$('relatedBack').click()");
+    await WaitJS(c,"detailItem.id==='tt0133093' && document.activeElement.dataset.tmdb===movieChoice","Back restores the original title and focus");
+    await c.ExecuteScriptAsync("$('relatedTypes').lastElementChild.click();$('relatedCards').firstElementChild.click()");
+    await WaitJS(c,"isSeries(detailItem) && !$('relatedBack').hidden","Browse a series from a movie");
+    await c.ExecuteScriptAsync("$('dismiss').click();q.value='Breaking Bad (2008)';q.oninput()");
+    await WaitJS(c,"selected.id==='tt0903747'","Find Breaking Bad");
+    await c.ExecuteScriptAsync("$('cards').querySelector('[data-id=tt0903747]').click()");
+    await WaitJS(c,"chosenEpisode() && $('relatedCards').firstChild?.dataset.tmdb","TV recommendations");
+    await c.ExecuteScriptAsync("$('season').value='2';seasonChanged();$('episode').value='3';episodeChanged()");
+    await Shot("related-tv");
+    await c.ExecuteScriptAsync("window.tvChoice=$('relatedCards').firstChild.dataset.tmdb;$('relatedCards').firstChild.click()");
+    await WaitJS(c,"detailItem.tmdb===tvChoice && detailItem.id!=='tt0903747' && chosenEpisode()","Related series opens with episode selection");
+    await c.ExecuteScriptAsync("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Backspace'}))");
+    await WaitJS(c,"detailItem.id==='tt0903747' && chosenEpisode().season===2 && chosenEpisode().number===3","Back restores selected episode");
+    Size=new Size(810,540);
+    await c.ExecuteScriptAsync("$('relatedTypes').firstElementChild.click();details.scrollTop=details.scrollHeight");
+    await Shot("related-compact");
+    Check(await c.ExecuteScriptAsync("details.scrollWidth<=details.clientWidth && $('relatedCards').children.length>0")=="true","Compact TV to movie browsing");
+    Check(!active && !shown,"Related browsing never starts playback");
+    Trace("RELATED PASS");
+ }
+ async Task CheckDiscovery(CoreWebView2 c){
+    Check(PreviewLink(new Command{imdb="tt0133093",mode="trailer",videoId="other/path!"})==null &&
+          MediaPage(new Command{media="tv",tmdb="1/../../file"})==null,"Only valid metadata identifiers are accepted");
+    await WaitJS(c,"catalogue.feed()?.films.length && shows.feed()?.films.length","Both catalogues loaded");
+    await Task.Delay(600);await Shot("discover-home");
+    await c.ExecuteScriptAsync("home();$('surprise').click()");
+    await WaitJS(c,"details.open && !$('pickControls').hidden && Catalogue.validId(detailItem.id)","Surprise pick");
+    await c.ExecuteScriptAsync("$('pickMovie').click()");
+    await WaitJS(c,"!isSeries(detailItem) && !$('pickMovie').disabled","Movie picker");
+    await c.ExecuteScriptAsync("window.pickId=detailItem.id;$('another').click()");
+    await WaitJS(c,"detailItem.id!==window.pickId && detailItem.type==='movie'","Another distinct movie");
+    await Task.Delay(400);await Shot("discover-movie");
+    await c.ExecuteScriptAsync("$('pickSeries').click()");
+    await WaitJS(c,"isSeries(detailItem) && detailItem.episodes?.length && chosenEpisode()","Series pick with episodes");
+    Check(!active,"No player search during recommendation browsing");
+    await Shot("discover-series");
+    await c.ExecuteScriptAsync("$('dismiss').click();q.value='The Matrix (1999)';q.oninput()");
+    await WaitJS(c,"selected.id==='tt0133093'","Search by title and year");
+    await c.ExecuteScriptAsync("$('heroReviews').click()");
+    await WaitJS(c,"$('extras').open && !!document.querySelector('#extraBody article,#extraBody .noExtras') && !$('extraBody').innerText.includes('Looking up')","Reviews completed");
+    await Shot("discover-reviews");
+    var reviews=await c.ExecuteScriptAsync("document.querySelectorAll('.review').length");
+    Check(reviews!="0","TMDB excerpts displayed for The Matrix / "+reviews);
+    await c.ExecuteScriptAsync("document.querySelector('#extraLinks [data-mode=imdb]').click()");
+    await WaitFor(()=>shown && !changing,18000);
+    Check(stage=="extra" && host=="imdb.com" && web.CoreWebView2.Source.Contains("tt0133093/reviews"),"Matching IMDb review link");
+    await Task.Delay(1900);
+    Trace("IMDb page "+await web.CoreWebView2.ExecuteScriptAsync("({title:document.title,articles:document.querySelectorAll('article').length,reviewLinks:document.querySelectorAll('a[href*=\"/review/rw\"]').length})"));
+    EndSession();await Task.Delay(250);
+    await c.ExecuteScriptAsync("$('closeExtras').click();$('cards').querySelector('[data-id=tt0133093]').click();$('detailTrailer').click()");
+    await WaitJS(c,"$('extras').open && !!document.querySelector('.clip')","Trailer for the exact title");
+    await Shot("discover-trailers");
+    Check(!active,"Trailer and review lookups separate from playback");
+    await c.ExecuteScriptAsync("document.querySelector('.clip').click()");
+    await WaitFor(()=>shown);
+    Check(stage=="extra" && host=="youtube.com" && !web.CoreWebView2.Settings.IsWebMessageEnabled,"Restricted YouTube window");
+    await WaitFor(()=>!changing,18000);
+    Trace("Trailer page "+await web.CoreWebView2.ExecuteScriptAsync("document.title"));
+    EndSession();await Task.Delay(300);
+    Check(await c.ExecuteScriptAsync("$('extras').open && details.open && detailItem.id==='tt0133093'")=="true","Back preserves details and title");
+    await c.ExecuteScriptAsync("$('closeExtras').click();$('dismiss').click();q.value='Breaking Bad (2008)';q.oninput()");
+    await WaitJS(c,"selected.id==='tt0903747'","Find a series");
+    await c.ExecuteScriptAsync("$('cards').querySelector('[data-id=tt0903747]').click()");
+    await WaitJS(c,"detailItem.episodes?.length>10","Series has episodes");
+    await c.ExecuteScriptAsync("$('season').value='2';seasonChanged();$('episode').value='3';episodeChanged();$('detailReviews').click()");
+    await WaitJS(c,"document.querySelectorAll('#extraBody article').length","TV reviews");
+    await c.ExecuteScriptAsync("$('closeExtras').click();$('detailTrailer').click()");
+    await WaitJS(c,"!!document.querySelector('#extraBody .clip')","TV trailer");
+    Check(await c.ExecuteScriptAsync("chosenEpisode().season===2 && chosenEpisode().number===3")=="true","Selection preserved after TV extras");
+    await c.ExecuteScriptAsync("$('closeExtras').click();$('dismiss').click();$('shows').click()");
+    Size=new Size(810,540);
+    await Task.Delay(350);await Shot("discover-compact");
+    await c.ExecuteScriptAsync("$('randomPick').click()");
+    await WaitJS(c,"details.open && isSeries(detailItem) && detailItem.episodes","Section-specific pick");
+    await Shot("discover-compact-series");
+    await c.ExecuteScriptAsync("$('dismiss').click();home()");
+    await Shot("discover-compact-home");
+    Trace("DISCOVERY PASS");
  }
  async Task CheckSports(CoreWebView2 c){
     Check(!SportsPlayer("https://strmfree.st.evil.example/embed/hockey/abc") && !SportsPlayer("https://strmfree.st/embed/sport/name?go=evil") &&
@@ -132,6 +263,7 @@ partial class Shell{
             await c.ExecuteScriptAsync("$('sportsPlayer0').click();if($('modal').open)$('choices').firstChild.click()");
             await WaitFor(()=>active,5000);await WaitFor(()=>shown||!active,35000);
             Check(active && shown && full && stage=="sports" && !web.CoreWebView2.Settings.IsWebMessageEnabled,"Isolated sports player page");
+            CheckPlayerEscape();
             EndSession();
             await WaitJS(c,"!external && sportMode && document.activeElement.classList.contains('eventCard')","Return to event");
         }else await c.ExecuteScriptAsync("$('closeEvent').click()");

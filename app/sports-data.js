@@ -62,7 +62,9 @@ const SportsData=(()=>{
    const sides=(match.competitors||[]).filter(t=>t.homeAway).sort((a,b)=>Number(b.homeAway==='home')-Number(a.homeAway==='home'));
    const teams=sides.map(t=>header?t:t.team);
    const points=sides.map(t=>String(t.score??'')).filter(v=>/^\d{1,3}$/.test(v));
-   return event('ESPN',e.id,sport,league,Date.parse(e.date),e.name,teams,state,{
+   // A tennis tournament shares its event ID across many individual matches.
+   const id=e.competitionId && String(e.competitionId)!==String(e.id)?e.id+'-'+e.competitionId:e.id;
+   return event('ESPN',id,sport,league,Date.parse(e.date),e.name,teams,state,{
      venue:text(header?e.location:match.venue?.fullName,90),note:state==='live'?note:'',
      scores:state==='live' && points.length===2?points:[]});
  }

@@ -6,6 +6,20 @@ const Catalogue=(()=>{
   const genres=['Action','Adventure','Animation','Biography','Comedy','Crime','Documentary','Drama','Family','Fantasy','History','Horror','Mystery','Romance','Sci-Fi','Sport','Thriller','War','Western'];
   const clean=(s,n)=>typeof s==='string'?s.replace(/\s+/g,' ').trim().slice(0,n):'';
   const validId=id=>typeof id==='string' && /^tt\d{7,10}$/.test(id);
+  const validVideo=id=>typeof id==='string' && /^[\w-]{11}$/.test(id);
+  function references(m){
+    const tmdb=String(m.moviedb_id||m.tmdb||'');
+    const clips=[...(Array.isArray(m.trailers)?m.trailers:[]).filter(t=>t?.type==='Trailer').map(t=>t.source),
+      ...(Array.isArray(m.trailerStreams)?m.trailerStreams:[]).map(t=>t?.ytId),...(Array.isArray(m.clips)?m.clips:[])];
+    return {tmdb:/^[1-9]\d{0,9}$/.test(tmdb)?tmdb:'',clips:[...new Set(clips.filter(validVideo))].slice(0,5)};
+  }
+  function pick(pool,recent=[],saved=[]){
+    if(!pool.length)return null;
+    const fresh=pool.filter(f=>!recent.includes(f.id));
+    const unsaved=fresh.filter(f=>!saved.includes(f.id));
+    const options=unsaved.length?unsaved:fresh.length?fresh:pool.filter(f=>f.id!==recent[0]);
+    return options.length?options[Math.floor(Math.random()*options.length)]:pool[0];
+  }
   function artwork(id,kind='poster',size='small'){
     if(!validId(id))return '';
     return 'https://images.metahub.space/'+kind+'/'+size+'/'+id+'/img';
@@ -23,7 +37,7 @@ const Catalogue=(()=>{
     const time=minutes>0 && minutes<1000?(minutes>=60?Math.floor(minutes/60)+'h ':'')+(minutes%60?minutes%60+'m':''):'';
     const score=Number(m.imdbRating);
     return {id:m.id,type:m.type,title,year,genre:tags.join(' · '),time:time.trim(),score:score>0 && score<=10?score:0,
-      desc:clean(m.description,1600),date:clean(m.released,10)};
+      desc:clean(m.description,1600),date:clean(m.released,10),...references(m)};
   }
   function unique(films){
     const seen=new Set();
@@ -47,7 +61,8 @@ const Catalogue=(()=>{
         const feed=saved?.[name];
         if(!Number.isFinite(feed?.at) || !Number.isInteger(feed.next) || !Array.isArray(feed.films))continue;
         const films=feed.films.filter(m=>validId(m?.id) && typeof m.title==='string' && typeof m.desc==='string')
-          .map(({id,title,year,genre,time,score,desc,date})=>({id,type,title,year,genre,time,score,desc,date}));
+          .map(m=>({id:m.id,type,title:m.title,year:m.year,genre:m.genre,time:m.time,score:m.score,
+            desc:m.desc,date:m.date,...references(m)}));
         if(films.length)cache[name]={...feed,films};
       }
     } catch {}
@@ -112,6 +127,33 @@ const Catalogue=(()=>{
       if(!Array.isArray(data?.metas))throw Error('Invalid search results');
       return unique(data.metas.map(normalize));
     }
+    async function links(id){
+      if(!validId(id))return null;
+      const raw=(await get('meta/'+type+'/'+id)).meta;
+      return raw?.id===id && raw.type===type?references(raw):null;
+    }
+    // Shuffle beyond the weekly shelf, without moving its pagination cursor.
+    const batches=new Map();
+    async function surprise(name='',recent=[],saved=[]){
+      if(name && !genres.includes(name))throw Error('Unknown genre');
+      const local=cache[name]?.films||[];
+      let batch=batches.get(name);
+      if(!batch || batch.uses>=8){
+        const skip=50*Math.floor(Math.random()*(name?4:type==='series'?18:40));
+        const args=[name?'genre='+encodeURIComponent(name):'',skip?'skip='+skip:''].filter(Boolean);
+        const source=Math.random()<.6?'imdbRating':'top';
+        batch={uses:0,films:[]};
+        batches.set(name,batch);
+        batch.ready=get('catalog/'+type+'/'+source+(args.length?'/'+args.join('&'):''))
+          .then(data=>{batch.films=unique(data.metas.map(normalize)).filter(f=>f.desc && (!name || f.genre.split(' · ').includes(name)))})
+          .catch(()=>{batch.uses=8});
+      }
+      // Give the first pick a chance to include a deeper page, even on a warm launch.
+      if(!local.length)await batch.ready;
+      else if(!batch.uses)await Promise.race([batch.ready,new Promise(resolve=>setTimeout(resolve,650))]);
+      batch.uses++;
+      return pick(unique([...batch.films,...local]),recent,saved);
+    }
     async function details(id){
       if(!validId(id))return null;
       const raw=(await get('meta/'+type+'/'+id)).meta;
@@ -125,8 +167,8 @@ const Catalogue=(()=>{
       }
       return result?.id===id?result:null;
     }
-    return {feed:(name='')=>cache[name],all:()=>unique(Object.values(cache).flatMap(f=>f.films)),update,search,details};
+    return {feed:(name='')=>cache[name],all:()=>unique(Object.values(cache).flatMap(f=>f.films)),update,search,details,links,surprise};
   }
-  return {create,genres,validId,artwork,unique,week};
+  return {create,genres,validId,validVideo,artwork,unique,pick,week};
 })();
 if(typeof module!=='undefined')module.exports=Catalogue;
